@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-29T13:01:58.866122",
+  "generated_at": "2026-11-29T13:03:49.683578",
   "scanned_roots": [
     "C:\\Users\\ChristopherAllen\\OneDrive - Reisource\\Desktop\\AIs2b",
     "C:\\Users\\ChristopherAllen\\Downloads",
@@ -8,9 +8,9 @@
   ],
   "summary": {
     "paired_scan_and_bim_count": 1,
-    "raw_scans_only_count": 1,
+    "raw_scans_only_count": 2,
     "bim_models_only_count": 1,
-    "total_scan_files": 2,
+    "total_scan_files": 4,
     "total_bim_files": 6
   },
   "paired_scan_and_bim": [
@@ -39,6 +39,27 @@
   ],
   "raw_scans_only": [
     {
+      "folder": "C:\\Users\\ChristopherAllen\\Downloads",
+      "folder_name": "Downloads",
+      "scans": [
+        {
+          "name": "2525 Belmont.e57",
+          "path": "C:\\Users\\ChristopherAllen\\Downloads\\2525 Belmont.e57",
+          "ext": ".e57",
+          "size_mb": 7087.94,
+          "modified": "2026-11-18T06:07:20.898751"
+        },
+        {
+          "name": "261113_2525_Belmont_2026-11-18.bundle",
+          "path": "C:\\Users\\ChristopherAllen\\Downloads\\261113_2525_Belmont_2026-11-18.bundle",
+          "ext": ".bundle",
+          "size_mb": 12571.63,
+          "modified": "2026-11-18T08:31:15.549924"
+        }
+      ],
+      "bims": []
+    },
+    {
       "folder": "C:\\Users\\ChristopherAllen\\OneDrive - Reisource\\_INTERNAL\\AV scanAR_Data Sync",
       "folder_name": "AV scanAR_Data Sync",
       "scans": [
@@ -64,7 +85,7 @@
           "path": "C:\\Users\\ChristopherAllen\\OneDrive - Reisource\\Desktop\\AIs2b\\data\\2525_belmont_BIM.ifc",
           "ext": ".ifc",
           "size_mb": 0.34,
-          "modified": "2026-11-19T06:31:17.807853"
+          "modified": "2026-11-29T13:02:12.351046"
         },
         {
           "name": "2525_belmont_BIM.ifc.0001.RVT",
