@@ -44,7 +44,7 @@ def snap_to_catalog(value, catalog, tolerance=0.035):
     return round(value, 3)
 
 class AnalyticalWall:
-    def __init__(self, wall_id, name, p_start, p_end, base_z, height, raw_thickness, wall_type="Interior"):
+    def __init__(self, wall_id, name, p_start, p_end, base_z, height, raw_thickness, wall_type="Interior", exact_as_built=True):
         self.wall_id = wall_id
         self.name = name
         self.start = np.array(p_start[:2], dtype=float)
@@ -52,8 +52,12 @@ class AnalyticalWall:
         self.base_z = float(base_z)
         self.height = float(height)
         self.wall_type = wall_type
-        # Snap thickness to calibrated catalog
-        self.thickness = snap_to_catalog(raw_thickness, STANDARD_WALL_THICKNESSES)
+        self.exact_as_built = bool(exact_as_built)
+        self.raw_thickness = round(float(raw_thickness), 3)
+        if self.exact_as_built:
+            self.thickness = self.raw_thickness
+        else:
+            self.thickness = snap_to_catalog(raw_thickness, STANDARD_WALL_THICKNESSES)
         self.openings = []
 
     @property

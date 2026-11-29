@@ -237,8 +237,8 @@ def run_scan_pipeline(e57_path, bundle_path=None, project_name="2525_Belmont", o
                 f"      Unified {navvis_index['total_panoramas']} panoramas across {navvis_index['datasets_count']} walk(s)."
             )
 
-    print(f"[2b/4] Running SpatialBIMExtractor (voxel_size={voxel_size}m)...")
-    extractor = SpatialBIMExtractor(target_lod=300, voxel_size=voxel_size)
+    print(f"[2b/4] Running SpatialBIMExtractor (voxel_size={voxel_size}m, exact_as_built=True)...")
+    extractor = SpatialBIMExtractor(target_lod=300, voxel_size=voxel_size, exact_as_built=True)
     manifest = extractor.extract_from_pointcloud(cloud_data, site_name=project_name, navvis_index=navvis_index)
     manifest["source_point_cloud"] = os.path.abspath(resolved_cloud)
 
@@ -257,6 +257,7 @@ def run_scan_pipeline(e57_path, bundle_path=None, project_name="2525_Belmont", o
     print(
         f"      Extracted: {len(manifest['levels'])} levels | {len(manifest['walls'])} walls | "
         f"{len(manifest.get('columns', []))} columns | {len(manifest.get('beams', []))} beams | "
+        f"{len(manifest.get('custom_elements', []))} custom elements | "
         f"{len(manifest['doors'])} doors | {len(manifest.get('windows', []))} windows | {len(manifest.get('spaces', []))} rooms"
     )
     for lname, qm in manifest.get("qa_metrics", {}).items():

@@ -1,0 +1,100 @@
+{
+  "generated_at": "2026-11-29T13:01:58.866122",
+  "scanned_roots": [
+    "C:\\Users\\ChristopherAllen\\OneDrive - Reisource\\Desktop\\AIs2b",
+    "C:\\Users\\ChristopherAllen\\Downloads",
+    "C:\\Users\\ChristopherAllen\\OneDrive - Reisource\\Attachments",
+    "C:\\Users\\ChristopherAllen\\OneDrive - Reisource\\_INTERNAL\\AV scanAR_Data Sync"
+  ],
+  "summary": {
+    "paired_scan_and_bim_count": 1,
+    "raw_scans_only_count": 1,
+    "bim_models_only_count": 1,
+    "total_scan_files": 2,
+    "total_bim_files": 6
+  },
+  "paired_scan_and_bim": [
+    {
+      "folder": "C:\\Users\\ChristopherAllen\\OneDrive - Reisource\\Attachments",
+      "folder_name": "Attachments",
+      "scans": [
+        {
+          "name": "EyesOnPark.e57",
+          "path": "C:\\Users\\ChristopherAllen\\OneDrive - Reisource\\Attachments\\EyesOnPark.e57",
+          "ext": ".e57",
+          "size_mb": 542.29,
+          "modified": "2026-10-12T07:21:57"
+        }
+      ],
+      "bims": [
+        {
+          "name": "Eyes on Park.rvt",
+          "path": "C:\\Users\\ChristopherAllen\\OneDrive - Reisource\\Attachments\\Eyes on Park.rvt",
+          "ext": ".rvt",
+          "size_mb": 61.22,
+          "modified": "2026-10-12T07:19:01"
+        }
+      ]
+    }
+  ],
+  "raw_scans_only": [
+    {
+      "folder": "C:\\Users\\ChristopherAllen\\OneDrive - Reisource\\_INTERNAL\\AV scanAR_Data Sync",
+      "folder_name": "AV scanAR_Data Sync",
+      "scans": [
+        {
+          "name": "test.e57",
+          "path": "C:\\Users\\ChristopherAllen\\OneDrive - Reisource\\_INTERNAL\\AV scanAR_Data Sync\\test.e57",
+          "ext": ".e57",
+          "size_mb": 94.38,
+          "modified": "2026-10-27T05:00:03.336632"
+        }
+      ],
+      "bims": []
+    }
+  ],
+  "bim_models_only": [
+    {
+      "folder": "C:\\Users\\ChristopherAllen\\OneDrive - Reisource\\Desktop\\AIs2b\\data",
+      "folder_name": "data",
+      "scans": [],
+      "bims": [
+        {
+          "name": "2525_belmont_BIM.ifc",
+          "path": "C:\\Users\\ChristopherAllen\\OneDrive - Reisource\\Desktop\\AIs2b\\data\\2525_belmont_BIM.ifc",
+          "ext": ".ifc",
+          "size_mb": 0.34,
+          "modified": "2026-11-19T06:31:17.807853"
+        },
+        {
+          "name": "2525_belmont_BIM.ifc.0001.RVT",
+          "path": "C:\\Users\\ChristopherAllen\\OneDrive - Reisource\\Desktop\\AIs2b\\data\\2525_belmont_BIM.ifc.0001.RVT",
+          "ext": ".rvt",
+          "size_mb": 37.3,
+          "modified": "2026-11-18T11:23:40.872262"
+        },
+        {
+          "name": "2525_belmont_BIM.ifc.0002.RVT",
+          "path": "C:\\Users\\ChristopherAllen\\OneDrive - Reisource\\Desktop\\AIs2b\\data\\2525_belmont_BIM.ifc.0002.RVT",
+          "ext": ".rvt",
+          "size_mb": 38.97,
+          "modified": "2026-11-18T11:37:26.087821"
+        },
+        {
+          "name": "2525_belmont_BIM.ifc.RVT",
+          "path": "C:\\Users\\ChristopherAllen\\OneDrive - Reisource\\Desktop\\AIs2b\\data\\2525_belmont_BIM.ifc.RVT",
+          "ext": ".rvt",
+          "size_mb": 38.29,
+          "modified": "2026-11-19T06:40:17.968363"
+        },
+        {
+          "name": "EyesonPark_Automated_BIM.ifc",
+          "path": "C:\\Users\\ChristopherAllen\\OneDrive - Reisource\\Desktop\\AIs2b\\data\\EyesonPark_Automated_BIM.ifc",
+          "ext": ".ifc",
+          "size_mb": 0.03,
+          "modified": "2026-11-18T09:02:50.321961"
+        }
+      ]
+    }
+  ]
+}

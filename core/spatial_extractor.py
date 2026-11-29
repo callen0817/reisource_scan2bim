@@ -16,6 +16,7 @@ from collections import deque
 import math
 import numpy as np
 
+from .pretrained_segmentation import PretrainedSegmenter
 from .walls_engine import (
     AnalyticalWall,
     STANDARD_DOOR_WIDTHS,
@@ -468,21 +469,28 @@ def extract_planar_walls(
     level_id="Level_00",
     level_name="00_Ground_Floor",
     wall_id_offset=0,
+    exact_as_built=True,
+    segmenter=None,
 ):
     """
     Normal-clustered 3D planar wall face segmentation + opposing-face wall pairing.
     Eliminates phantom RANSAC walls across empty space and measures true wall thickness.
+    When exact_as_built=True, preserves exact measured thicknesses and only snaps wall
+    angles to orthogonal axes if within 1.2 degrees.
     """
     story_h = ceiling_z - floor_z
     if story_h < 1.2 or len(story_xyz) < 100:
         return []
 
-    # 1. Select vertical-surface points
-    vmask = (
-        (np.abs(story_normals[:, 2]) < 0.22)
-        & (story_xyz[:, 2] >= floor_z + 0.25)
-        & (story_xyz[:, 2] <= ceiling_z - 0.15)
-    )
+    # 1. Select vertical architectural wall points (filtering out furniture/shelving/clutter)
+    if segmenter is not None:
+        vmask = segmenter.filter_wall_structure(story_xyz, story_normals, floor_z, ceiling_z)
+    else:
+        vmask = (
+            (np.abs(story_normals[:, 2]) < 0.22)
+            & (story_xyz[:, 2] >= floor_z + 0.25)
+            & (story_xyz[:, 2] <= ceiling_z - 0.15)
+        )
     if np.count_nonzero(vmask) < 80:
         return []
 
@@ -515,14 +523,18 @@ def extract_planar_walls(
 
         b_xy = xy_bac[bmask]
         b_z = v_xyz[bmask, 2]
-        # Refine non-orthogonal bucket normal to exact mean normal of its points
-        if ang_deg not in (0.0, 90.0, 180.0, 270.0):
-            mean_n = np.mean(nxy_bac[bmask], axis=0)
-            n_len = float(np.linalg.norm(mean_n))
-            n_vec = mean_n / n_len if n_len > 1e-6 else np.array([math.cos(math.radians(ang_deg)), math.sin(math.radians(ang_deg))], dtype=float)
-        else:
+        # Compute exact measured mean normal for this directional bucket
+        mean_n = np.mean(nxy_bac[bmask], axis=0)
+        n_len = float(np.linalg.norm(mean_n))
+        measured_n = mean_n / n_len if n_len > 1e-6 else np.array([math.cos(math.radians(ang_deg)), math.sin(math.radians(ang_deg))], dtype=float)
+        if ang_deg in (0.0, 90.0, 180.0, 270.0):
             rad = math.radians(ang_deg)
-            n_vec = np.array([math.cos(rad), math.sin(rad)], dtype=float)
+            ortho_n = np.array([math.cos(rad), math.sin(rad)], dtype=float)
+            ang_diff_deg = math.degrees(math.acos(float(np.clip(np.dot(measured_n, ortho_n), -1.0, 1.0))))
+            snap_tol = 1.2 if exact_as_built else 6.0
+            n_vec = ortho_n if ang_diff_deg <= snap_tol else measured_n
+        else:
+            n_vec = measured_n
         t_vec = np.array([-n_vec[1], n_vec[0]], dtype=float)
 
         d_vals = b_xy @ n_vec
@@ -690,6 +702,7 @@ def extract_planar_walls(
             height=round(story_h, 3),
             raw_thickness=wb["thickness"],
             wall_type=wb["wall_type"],
+            exact_as_built=exact_as_built,
         )
         wall.level_id = level_id
         wall.level_name = level_name
@@ -1142,10 +1155,138 @@ def _compute_story_wall_recall(story_xyz, story_normals, walls, columns, floor_z
     return round(float(np.mean(explained)), 4)
 
 
+def extract_custom_elements(
+    story_xyz,
+    walls,
+    columns,
+    beams,
+    floor_z,
+    ceiling_z,
+    level_id="Level_00",
+    level_name="00_Ground_Floor",
+    elem_id_offset=0,
+    max_elements=40,
+):
+    """
+    Clusters remaining non-wall, non-column, non-beam interior objects (millwork,
+    islands, counters, plumbing/equipment, furniture) via 3D DBSCAN and extracts
+    their exact 2D convex-hull footprint polygons + Z-extrusions.
+    """
+    story_h = ceiling_z - floor_z
+    if story_h < 1.2 or len(story_xyz) < 100:
+        return []
+
+    # Interior object height band: above floor slab (+0.15m) to below ceiling (-0.35m)
+    z = story_xyz[:, 2]
+    imask = (z >= floor_z + 0.15) & (z <= ceiling_z - 0.35)
+    cand_xyz = story_xyz[imask]
+    if len(cand_xyz) < 40:
+        return []
+
+    # Exclude points belonging to walls, columns, or beams
+    keep = np.ones(len(cand_xyz), dtype=bool)
+    xy = cand_xyz[:, :2]
+    for w in walls:
+        rel = xy - w.start[None, :]
+        u = rel @ w.direction
+        perp = np.abs(rel @ w.normal)
+        keep &= ~((u >= -0.10) & (u <= w.length + 0.10) & (perp <= w.thickness * 0.5 + 0.16))
+    for col in columns:
+        c = np.array(col["center"], dtype=float)
+        r = 0.5 * max(col["width"], col["depth"]) + 0.16
+        keep &= np.linalg.norm(xy - c[None, :], axis=1) > r
+
+    rem_xyz = cand_xyz[keep]
+    if len(rem_xyz) < 40:
+        return []
+
+    # Subsample if very dense so DBSCAN stays fast
+    if len(rem_xyz) > 40_000:
+        rng = np.random.default_rng(42)
+        rem_xyz = rem_xyz[rng.choice(len(rem_xyz), 40_000, replace=False)]
+
+    import open3d as o3d
+    from scipy.spatial import ConvexHull
+
+    pcd = o3d.geometry.PointCloud()
+    pcd.points = o3d.utility.Vector3dVector(rem_xyz)
+    labels = np.asarray(pcd.cluster_dbscan(eps=0.18, min_points=35, print_progress=False))
+    max_lbl = int(labels.max()) if len(labels) > 0 else -1
+    if max_lbl < 0:
+        return []
+
+    # Sort clusters by size (largest meaningful interior objects first)
+    cluster_ids = sorted(
+        range(max_lbl + 1),
+        key=lambda l: int(np.count_nonzero(labels == l)),
+        reverse=True,
+    )
+
+    custom_elements = []
+    for lbl in cluster_ids:
+        if len(custom_elements) >= max_elements:
+            break
+        pts = rem_xyz[labels == lbl]
+        if len(pts) < 45:
+            continue
+
+        z0 = float(np.percentile(pts[:, 2], 3))
+        z1 = float(np.percentile(pts[:, 2], 97))
+        height = z1 - z0
+        if height < 0.30 or height > story_h - 0.10:
+            continue
+
+        dx = float(np.percentile(pts[:, 0], 98) - np.percentile(pts[:, 0], 2))
+        dy = float(np.percentile(pts[:, 1], 98) - np.percentile(pts[:, 1], 2))
+        if max(dx, dy) < 0.35 or max(dx, dy) > 8.0 or min(dx, dy) < 0.18:
+            continue
+
+        try:
+            hull = ConvexHull(pts[:, :2])
+            hull_pts = pts[hull.vertices, :2]
+            poly = [[round(float(p[0]), 3), round(float(p[1]), 3)] for p in hull_pts]
+            area_m2 = float(hull.volume)  # in 2D, ConvexHull.volume is polygon area
+        except Exception:
+            continue
+
+        if area_m2 < 0.12 or area_m2 > 25.0:
+            continue
+
+        # Heuristic semantic category for Revit DirectShape BuiltInCategory tagging
+        base_off = z0 - floor_z
+        if base_off <= 0.35 and 0.70 <= height <= 1.15 and max(dx, dy) >= 1.10:
+            cat, revit_cat = "Casework", "OST_Casework"
+        elif base_off <= 0.35 and height >= 1.60 and max(dx, dy) <= 1.20:
+            cat, revit_cat = "Columns", "OST_Columns"
+        elif base_off <= 0.35 and height <= 1.20:
+            cat, revit_cat = "Furniture", "OST_Furniture"
+        else:
+            cat, revit_cat = "SpecialityEquipment", "OST_SpecialityEquipment"
+
+        c_idx = elem_id_offset + len(custom_elements) + 1
+        custom_elements.append({
+            "id": f"CUST_{level_id}_{len(custom_elements)+1:02d}",
+            "name": f"AsBuilt {cat} {c_idx:02d}",
+            "category": cat,
+            "revit_category": revit_cat,
+            "level_id": level_id,
+            "level_name": level_name,
+            "base_z": round(max(floor_z, z0), 3),
+            "height": round(height, 3),
+            "area_m2": round(area_m2, 3),
+            "polygon": poly,
+            "point_count": int(len(pts)),
+        })
+
+    return custom_elements
+
+
 class SpatialBIMExtractor:
-    def __init__(self, target_lod=300, voxel_size=0.05):
+    def __init__(self, target_lod=300, voxel_size=0.05, exact_as_built=True, seg_backend="auto"):
         self.target_lod = target_lod
         self.voxel_size = float(voxel_size)
+        self.exact_as_built = bool(exact_as_built)
+        self.segmenter = PretrainedSegmenter(backend=seg_backend)
 
     def extract_from_pointcloud(self, cloud_data, site_name="Site", navvis_index=None):
         """
@@ -1191,6 +1332,7 @@ class SpatialBIMExtractor:
         wall_dicts = []
         columns = []
         beams = []
+        custom_elements = []
         doors = []
         windows = []
         spaces = []
@@ -1282,6 +1424,8 @@ class SpatialBIMExtractor:
                 level_id=lvl_id,
                 level_name=lvl_name,
                 wall_id_offset=len(wall_dicts),
+                exact_as_built=self.exact_as_built,
+                segmenter=self.segmenter,
             )
             joins = mitre_wall_network(walls)
 
@@ -1340,6 +1484,17 @@ class SpatialBIMExtractor:
             )
             beams.extend(st_beams)
 
+            # 5b. Non-Wall Interior Custom Elements (Casework, Furniture, Equipment)
+            st_custom = extract_custom_elements(
+                st_xyz, walls, st_cols, st_beams,
+                floor_z=floor_z,
+                ceiling_z=ceiling_z,
+                level_id=lvl_id,
+                level_name=lvl_name,
+                elem_id_offset=len(custom_elements),
+            )
+            custom_elements.extend(st_custom)
+
             # 6. Enclosed Room Segmentation
             if walls:
                 wx_min = min(min(w.start[0], w.end[0]) for w in walls)
@@ -1370,6 +1525,8 @@ class SpatialBIMExtractor:
         manifest = {
             "project": f"{site_name} Scan-to-BIM Model",
             "target_lod": self.target_lod,
+            "exact_as_built": self.exact_as_built,
+            "segmentation_backend": self.segmenter.active_backend,
             "dominant_orientation_deg": round(float(np.degrees(dominant_angle)), 2),
             "bounds": {
                 "x": [round(x_min, 3), round(x_max, 3)],
@@ -1382,6 +1539,7 @@ class SpatialBIMExtractor:
             "walls": wall_dicts,
             "columns": columns,
             "beams": beams,
+            "custom_elements": custom_elements,
             "doors": doors,
             "windows": windows,
             "spaces": spaces,

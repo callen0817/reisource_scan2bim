@@ -195,6 +195,34 @@ class TestCorePipeline(unittest.TestCase):
             self.assertTrue(os.path.isfile(os.path.join(tmpdir, "build_2525_belmont_revit.py")))
             self.assertTrue(os.path.isfile(os.path.join(tmpdir, "2525_belmont_navvis_index.json")))
 
+    def test_exact_as_built_and_archive_crawler(self):
+        from scripts.crawl_project_archive import crawl_roots
+
+        # Exact as-built preserves measured non-catalog thickness (e.g. 0.173m)
+        w_exact = AnalyticalWall("WE", "Exact", [0.0, 0.0], [4.0, 0.0], 0.0, 2.74, 0.1734, "Interior", exact_as_built=True)
+        self.assertAlmostEqual(w_exact.thickness, 0.173, places=3)
+
+        # Catalog snap mode snaps 0.158m -> 0.152m
+        w_snap = AnalyticalWall("WS", "Snap", [0.0, 0.0], [4.0, 0.0], 0.0, 2.74, 0.158, "Exterior", exact_as_built=False)
+        self.assertAlmostEqual(w_snap.thickness, 0.152, places=3)
+
+        # Crawler classifies paired, raw_only, and bim_only folders
+        with tempfile.TemporaryDirectory() as tmpdir:
+            p_dir = os.path.join(tmpdir, "Proj_Paired")
+            r_dir = os.path.join(tmpdir, "Proj_Raw")
+            b_dir = os.path.join(tmpdir, "Proj_BIM")
+            for d in (p_dir, r_dir, b_dir):
+                os.makedirs(d, exist_ok=True)
+            open(os.path.join(p_dir, "scan.e57"), "w").close()
+            open(os.path.join(p_dir, "model.rvt"), "w").close()
+            open(os.path.join(r_dir, "walk.bundle"), "w").close()
+            open(os.path.join(b_dir, "existing.ifc"), "w").close()
+
+            inv = crawl_roots([tmpdir], max_depth=3)
+            self.assertEqual(inv["summary"]["paired_scan_and_bim_count"], 1)
+            self.assertEqual(inv["summary"]["raw_scans_only_count"], 1)
+            self.assertEqual(inv["summary"]["bim_models_only_count"], 1)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

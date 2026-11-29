@@ -25,7 +25,8 @@ try:
     from Autodesk.Revit.DB import (
         Transaction, XYZ, Line, CurveLoop, Level, Wall, Floor, Ceiling,
         FilteredElementCollector, BuiltInCategory, BuiltInParameter,
-        FamilySymbol, Structure, ElementTransformUtils
+        FamilySymbol, Structure, ElementTransformUtils,
+        DirectShape, ElementId, GeometryCreationUtilities
     )
     IN_REVIT = True
 except Exception:
@@ -70,6 +71,67 @@ def match_wall_type(doc, target_thickness_m, wall_type_hint="Interior"):
             best_score = score
             best = wt
     return best if best is not None else get_first_type(doc, BuiltInCategory.OST_Walls)
+
+
+def get_or_create_exact_wall_type(doc, thickness_m, wall_type_hint="Interior", _cache=None):
+    """
+    Duplicates the closest existing Revit WallType as AsBuilt_Wall_<N>mm and sets
+    its core compound layer width to the exact measured as-built thickness.
+    Requires no fixed Revit template.
+    """
+    thk_mm = int(round(float(thickness_m) * 1000.0))
+    type_name = f"AsBuilt_Wall_{thk_mm}mm"
+    if _cache is not None and type_name in _cache:
+        return _cache[type_name]
+
+    for wt in FilteredElementCollector(doc).OfCategory(BuiltInCategory.OST_Walls).WhereElementIsElementType():
+        if hasattr(wt, "Name") and wt.Name == type_name:
+            if _cache is not None:
+                _cache[type_name] = wt
+            return wt
+
+    base_wt = match_wall_type(doc, thickness_m, wall_type_hint)
+    if base_wt is None:
+        return None
+    try:
+        new_wt = base_wt.Duplicate(type_name)
+        cs = new_wt.GetCompoundStructure()
+        if cs is not None:
+            layers = list(cs.GetLayers())
+            if layers:
+                target_ft = m2ft(thickness_m)
+                other_ft = sum(float(l.Width) for l in layers[1:])
+                core_ft = max(m2ft(0.01), target_ft - other_ft)
+                cs.SetLayerWidth(0, core_ft)
+                new_wt.SetCompoundStructure(cs)
+        if _cache is not None:
+            _cache[type_name] = new_wt
+        return new_wt
+    except Exception:
+        return base_wt
+
+
+def create_custom_direct_shape(doc, item):
+    """Instantiates a custom_element polygon + Z-extrusion as a category-tagged Revit DirectShape."""
+    poly = item.get("polygon") or []
+    if len(poly) < 3:
+        return None
+    z_ft = m2ft(item.get("base_z", 0.0))
+    h_ft = max(m2ft(0.05), m2ft(item.get("height", 0.5)))
+    loop = _make_curve_loop(poly, z_ft)
+    solid = GeometryCreationUtilities.CreateExtrusionGeometry([loop], XYZ.BasisZ, h_ft)
+    cat_map = {
+        "OST_Casework": BuiltInCategory.OST_Casework,
+        "OST_Columns": BuiltInCategory.OST_Columns,
+        "OST_Furniture": BuiltInCategory.OST_Furniture,
+        "OST_SpecialityEquipment": BuiltInCategory.OST_SpecialityEquipment,
+    }
+    bic = cat_map.get(item.get("revit_category", ""), BuiltInCategory.OST_SpecialityEquipment)
+    ds = DirectShape.CreateElement(doc, ElementId(bic))
+    ds.SetShape([solid])
+    ds.Name = item.get("name", item.get("id", "AsBuilt_Element"))
+    _set_identity_params(ds, item.get("id", ""), item.get("name", ""))
+    return ds
 
 
 def match_family_symbol(doc, bic, name_hint="", target_width_m=None):
@@ -186,8 +248,9 @@ def build_in_revit(doc, manifest_path=MANIFEST_PATH):
             except Exception:
                 pass
 
-    # 4. Architectural Walls (matched by thickness & Exterior/Interior)
+    # 4. Architectural Walls (exact as-built WallType duplication)
     created_walls = {}
+    wall_type_cache = {}
     for w in manifest.get("walls", []):
         p1 = w.get("start", w.get("p1"))
         p2 = w.get("end", w.get("p2"))
@@ -196,11 +259,12 @@ def build_in_revit(doc, manifest_path=MANIFEST_PATH):
         p_end = XYZ(m2ft(p2[0]), m2ft(p2[1]), z_ft)
         if p_start.DistanceTo(p_end) < 0.1:
             continue
-        w_type = match_wall_type(doc, w.get("thickness", 0.127), w.get("type", "Interior"))
+        w_type = get_or_create_exact_wall_type(doc, w.get("thickness", 0.127), w.get("type", "Interior"), _cache=wall_type_cache)
         if w_type is None:
             continue
+        lvl = levels.get(w.get("level_id") or w.get("level_name"), lvl_floor)
         line = Line.CreateBound(p_start, p_end)
-        w_obj = Wall.Create(doc, line, w_type.Id, lvl_floor.Id, m2ft(w["height"]), 0.0, False, False)
+        w_obj = Wall.Create(doc, line, w_type.Id, lvl.Id, m2ft(w["height"]), 0.0, False, False)
         _set_identity_params(w_obj, w.get("id", ""), f"{w.get('name', '')} | T={w.get('thickness')}m")
         created_walls[w["id"]] = w_obj
 
@@ -272,6 +336,13 @@ def build_in_revit(doc, manifest_path=MANIFEST_PATH):
                 axis = Line.CreateBound(pt, XYZ(pt.X, pt.Y, pt.Z + 1.0))
                 ElementTransformUtils.RotateElement(doc, inst.Id, axis, math.radians(float(rot_deg)))
             _set_identity_params(inst, item.get("id", ""), item.get("name", ""))
+
+    # 8. Custom As-Built DirectShape Solids (Casework, Columns, Furniture, SpecialityEquipment)
+    for cust in manifest.get("custom_elements", []):
+        try:
+            create_custom_direct_shape(doc, cust)
+        except Exception:
+            pass
 
     t.Commit()
     print("Successfully built High-LOD native Revit BIM model!")

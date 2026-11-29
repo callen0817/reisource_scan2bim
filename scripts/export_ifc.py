@@ -385,6 +385,32 @@ def export_ifc(manifest_path=DEFAULT_MANIFEST_PATH, out_ifc_path=DEFAULT_OUT_IFC
         attach_pset_and_classification(model, bm_elem, "Beam", classification_entity=omniclass)
         _register_elem(bm_elem, bm)
 
+    # 7b. Custom As-Built Interior Elements (IfcArbitraryClosedProfileDef extruded solids)
+    for cust in manifest.get("custom_elements", []):
+        poly = cust.get("polygon") or []
+        if len(poly) < 3:
+            continue
+        cz = float(cust.get("base_z", 0.0))
+        ch = max(0.05, float(cust.get("height", 0.5)))
+        cat = cust.get("category", "Furniture")
+        if cat == "Columns":
+            ifc_cls, predef, tax_key = "IfcColumn", "COLUMN", "Column"
+            col_rgb = (0.60, 0.62, 0.65)
+        elif cat in ("Casework", "Furniture"):
+            ifc_cls, predef, tax_key = "IfcFurniture", "USERDEFINED", "Furniture"
+            col_rgb = (0.76, 0.66, 0.54)
+        else:
+            ifc_cls, predef, tax_key = "IfcBuildingElementProxy", "USERDEFINED", "Furniture"
+            col_rgb = (0.68, 0.72, 0.76)
+
+        c_elem = ifcopenshell.api.run("root.create_entity", model, ifc_class=ifc_cls, name=cust["name"], predefined_type=predef)
+        c_elem.ObjectPlacement = create_local_placement(model, 0.0, 0.0, cz)
+        solid = make_solid_polygon(model, poly, ch)
+        c_elem.Representation = create_shape(model, body, solid)
+        add_surface_style(model, solid, f"AsBuilt_{cat}", col_rgb[0], col_rgb[1], col_rgb[2], _cache=style_cache)
+        attach_pset_and_classification(model, c_elem, tax_key, classification_entity=omniclass)
+        _register_elem(c_elem, cust)
+
     # 8. Legacy Linear MEP Runs & Framing
     for run in manifest.get("linear_runs", []):
         sx, sy, sz = run["start"]
