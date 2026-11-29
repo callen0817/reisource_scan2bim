@@ -196,6 +196,24 @@ IFC4_TAXONOMY = {
         "pset_props": {"IsExternal": False, "LoadBearing": True},
     },
     # MEP & Lighting
+    "MechanicalEquipment": {
+        "ifc_class": "IfcDistributionElement",
+        "predefined_type": "NOTDEFINED",
+        "revit_category": "OST_MechanicalEquipment",
+        "omniclass": "23-33 00 00",
+        "masterformat": "23 00 00",
+        "pset_name": "Pset_DistributionElementCommon",
+        "pset_props": {"IsExternal": False},
+    },
+    "SanitaryTerminal": {
+        "ifc_class": "IfcSanitaryTerminal",
+        "predefined_type": "USERDEFINED",
+        "revit_category": "OST_PlumbingFixtures",
+        "omniclass": "23-29 11 00",
+        "masterformat": "22 42 00",
+        "pset_name": "Pset_SanitaryTerminalTypeCommon",
+        "pset_props": {},
+    },
     "LightFixture": {
         "ifc_class": "IfcLightFixture",
         "predefined_type": "POINTSOURCE",

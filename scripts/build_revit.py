@@ -124,6 +124,8 @@ def create_custom_direct_shape(doc, item):
         "OST_Casework": BuiltInCategory.OST_Casework,
         "OST_Columns": BuiltInCategory.OST_Columns,
         "OST_Furniture": BuiltInCategory.OST_Furniture,
+        "OST_PlumbingFixtures": BuiltInCategory.OST_PlumbingFixtures,
+        "OST_MechanicalEquipment": BuiltInCategory.OST_MechanicalEquipment,
         "OST_SpecialityEquipment": BuiltInCategory.OST_SpecialityEquipment,
     }
     bic = cat_map.get(item.get("revit_category", ""), BuiltInCategory.OST_SpecialityEquipment)

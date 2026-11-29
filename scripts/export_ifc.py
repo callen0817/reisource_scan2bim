@@ -102,7 +102,7 @@ def add_surface_style(model, shape_rep_item, name, r, g, b, transparency=0.0, _c
     model.createIfcStyledItem(shape_rep_item, [style], name)
 
 
-def export_ifc(manifest_path=DEFAULT_MANIFEST_PATH, out_ifc_path=DEFAULT_OUT_IFC_PATH, include_spaces=False):
+def export_ifc(manifest_path=DEFAULT_MANIFEST_PATH, out_ifc_path=DEFAULT_OUT_IFC_PATH, include_spaces=True):
     t0 = time.time()
     with open(manifest_path, "r", encoding="utf-8") as f:
         manifest = json.load(f)
@@ -385,7 +385,7 @@ def export_ifc(manifest_path=DEFAULT_MANIFEST_PATH, out_ifc_path=DEFAULT_OUT_IFC
         attach_pset_and_classification(model, bm_elem, "Beam", classification_entity=omniclass)
         _register_elem(bm_elem, bm)
 
-    # 7b. Custom As-Built Interior Elements (IfcArbitraryClosedProfileDef extruded solids)
+    # 7b. Custom As-Built Interior Elements (specific IFC4 entities — ZERO IfcBuildingElementProxy fallbacks)
     for cust in manifest.get("custom_elements", []):
         poly = cust.get("polygon") or []
         if len(poly) < 3:
@@ -396,12 +396,15 @@ def export_ifc(manifest_path=DEFAULT_MANIFEST_PATH, out_ifc_path=DEFAULT_OUT_IFC
         if cat == "Columns":
             ifc_cls, predef, tax_key = "IfcColumn", "COLUMN", "Column"
             col_rgb = (0.60, 0.62, 0.65)
+        elif cat == "SanitaryTerminal":
+            ifc_cls, predef, tax_key = "IfcSanitaryTerminal", "USERDEFINED", "SanitaryTerminal"
+            col_rgb = (0.94, 0.95, 0.97)
         elif cat in ("Casework", "Furniture"):
             ifc_cls, predef, tax_key = "IfcFurniture", "USERDEFINED", "Furniture"
             col_rgb = (0.76, 0.66, 0.54)
         else:
-            ifc_cls, predef, tax_key = "IfcBuildingElementProxy", "USERDEFINED", "Furniture"
-            col_rgb = (0.68, 0.72, 0.76)
+            ifc_cls, predef, tax_key = "IfcDistributionElement", "NOTDEFINED", "MechanicalEquipment"
+            col_rgb = (0.58, 0.64, 0.72)
 
         c_elem = ifcopenshell.api.run("root.create_entity", model, ifc_class=ifc_cls, name=cust["name"], predefined_type=predef)
         c_elem.ObjectPlacement = create_local_placement(model, 0.0, 0.0, cz)

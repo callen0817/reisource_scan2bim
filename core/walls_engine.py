@@ -230,6 +230,56 @@ def _intersect_face_with_neighbor(face_pt, wall_dir, neighbor_wall, side=1.0, is
     return min(candidates, key=lambda c: abs(c[0]))[1]
 
 
+def extend_wall_endpoints_for_closure(walls, max_extension=0.65):
+    """
+    Topological L-junction and T-junction corner closure solver:
+    Extends wall endpoints that terminate within `max_extension` meters of an
+    intersecting non-parallel wall centerline so occluded corners form closed room loops.
+    """
+    for i, w1 in enumerate(walls):
+        if w1.length < 1e-4:
+            continue
+        d1 = w1.direction
+        for is_start in (True, False):
+            ep = w1.start if is_start else w1.end
+            out_dir = -d1 if is_start else d1
+            best_pt = None
+            best_dist = max_extension
+
+            for j, w2 in enumerate(walls):
+                if i == j or w2.length < 1e-4:
+                    continue
+                d2 = w2.direction
+                if abs(float(np.dot(d1, d2))) > 0.90:
+                    continue
+                inter = _line_intersection_2d(ep, out_dir, w2.start, d2)
+                if inter is None:
+                    continue
+                # Must extend outward (or tiny trim <= 0.10m) within max_extension
+                t_ext = float(np.dot(inter - ep, out_dir))
+                if not (-0.10 <= t_ext <= max_extension):
+                    continue
+                # Intersection must lie on (or within max_extension of) w2
+                s_on_w2 = float(np.dot(inter - w2.start, d2))
+                if not (-max_extension <= s_on_w2 <= w2.length + max_extension):
+                    continue
+                dist = abs(t_ext)
+                if dist < best_dist:
+                    best_dist = dist
+                    best_pt = inter
+
+            if best_pt is not None:
+                if is_start:
+                    # Shift existing opening offsets by the extension added to start
+                    delta = float(np.dot(w1.start - best_pt, d1))
+                    w1.start = best_pt.copy()
+                    for op in w1.openings:
+                        op["offset"] = round(float(op["offset"]) + delta, 3)
+                else:
+                    w1.end = best_pt.copy()
+    return walls
+
+
 def mitre_wall_network(walls, join_tolerance=0.25):
     """
     Detects L-joins and T-joins across a list of AnalyticalWall instances and

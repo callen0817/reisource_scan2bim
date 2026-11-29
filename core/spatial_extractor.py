@@ -20,6 +20,7 @@ from .pretrained_segmentation import PretrainedSegmenter
 from .walls_engine import (
     AnalyticalWall,
     STANDARD_DOOR_WIDTHS,
+    extend_wall_endpoints_for_closure,
     mitre_wall_network,
     snap_to_catalog,
 )
@@ -511,7 +512,7 @@ def extract_planar_walls(
         if any(min(abs(ang - c), 360.0 - abs(ang - c)) < 10.0 for c in bucket_centers):
             continue
         diff = np.minimum(np.abs(angles_deg - ang), 360.0 - np.abs(angles_deg - ang))
-        if np.count_nonzero(diff <= 7.5) >= 600:
+        if np.count_nonzero(diff <= 7.5) >= 250:
             bucket_centers.append(float(ang))
 
     faces = []
@@ -550,33 +551,33 @@ def extract_planar_walls(
             smooth = np.convolve(hist.astype(float), [0.25, 0.5, 0.25], mode="same") if len(hist) >= 3 else hist.astype(float)
             d_peaks = []
             for idx in np.argsort(smooth)[::-1]:
-                if smooth[idx] < 25:
+                if smooth[idx] < 16:
                     break
                 dc = float(centers[idx])
-                if all(abs(dc - p) >= 0.065 for p in d_peaks):
+                if all(abs(dc - p) >= 0.060 for p in d_peaks):
                     d_peaks.append(dc)
 
         for d0 in d_peaks:
-            pmask = np.abs(d_vals - d0) <= 0.045
-            if np.count_nonzero(pmask) < 35:
+            pmask = np.abs(d_vals - d0) <= 0.050
+            if np.count_nonzero(pmask) < 22:
                 continue
             p_u = u_vals[pmask]
             p_d = d_vals[pmask]
             p_z = b_z[pmask]
 
-            runs = _split_contiguous_runs(p_u, max_gap=0.70, min_length=0.65, min_points=35)
+            runs = _split_contiguous_runs(p_u, max_gap=0.70, min_length=0.40, min_points=22)
             for u0, u1, _ in runs:
                 rmask = (p_u >= u0 - 0.04) & (p_u <= u1 + 0.04)
                 ru = p_u[rmask]
                 rd = p_d[rmask]
                 rz = p_z[rmask]
-                if len(ru) < 35:
+                if len(ru) < 22:
                     continue
                 z_span = float(np.percentile(rz, 97) - np.percentile(rz, 3))
-                if z_span < min(1.25, 0.50 * story_h):
+                if z_span < min(1.15, 0.45 * story_h):
                     continue
                 support = _compute_surface_support(ru, rz, u0, u1, floor_z, ceiling_z)
-                if support < 0.30:
+                if support < 0.25:
                     continue
 
                 faces.append({
@@ -642,8 +643,8 @@ def extract_planar_walls(
                 "double_sided": True,
                 "wall_type": "Exterior" if thk >= 0.17 else "Interior",
             })
-        elif (f1["u1"] - f1["u0"]) >= 1.15 and f1["support"] >= 0.42:
-            # Single-sided perimeter/exterior wall: offset behind the face by half thickness
+        elif (f1["u1"] - f1["u0"]) >= 0.55 and f1["support"] >= 0.30:
+            # Single-sided perimeter/return wall: offset behind the face by half thickness
             f1["used"] = True
             thk = 0.152
             d_mid = f1["d"] - 0.5 * thk
@@ -655,7 +656,7 @@ def extract_planar_walls(
                 "thickness": thk,
                 "support": round(f1["support"], 3),
                 "double_sided": False,
-                "wall_type": "Exterior",
+                "wall_type": "Exterior" if (f1["u1"] - f1["u0"]) >= 2.0 else "Interior",
             })
 
     # 4. Deduplicate overlapping collinear walls in BAC
@@ -664,7 +665,7 @@ def extract_planar_walls(
     for wb in walls_bac:
         v = wb["p_end"] - wb["p_start"]
         L = float(np.linalg.norm(v))
-        if L < 0.65:
+        if L < 0.40:
             continue
         d = v / L
         is_dup = False
@@ -713,6 +714,157 @@ def extract_planar_walls(
         walls.append(wall)
 
     return walls
+
+
+def merge_collinear_walls_and_extract_doors(
+    walls,
+    story_xyz,
+    floor_z,
+    ceiling_z,
+    angle_tol_deg=2.5,
+    lateral_tol=0.12,
+    min_door_gap=0.65,
+    max_door_gap=2.40,
+    exact_as_built=True,
+):
+    """
+    Post-extraction pass: merges collinear wall segments separated by doorway gaps
+    (0.65m .. 2.40m) or small collinear splits (< 0.65m).
+    When a 0.65m .. 2.40m gap has header points above floor_z + 1.95m (or aligns
+    along a matching partition thickness), merges the two segments into a single
+    continuous AnalyticalWall and punches a Door opening spanning the gap.
+    """
+    if len(walls) < 2:
+        return walls
+
+    story_h = ceiling_z - floor_z
+    cos_tol = math.cos(math.radians(angle_tol_deg))
+    hdr_pts = story_xyz[(story_xyz[:, 2] >= floor_z + 1.95) & (story_xyz[:, 2] <= ceiling_z + 0.05), :2]
+
+    merged_list = list(walls)
+    changed = True
+    while changed:
+        changed = False
+        best_pair = None
+        best_gap = float("inf")
+
+        for i in range(len(merged_list)):
+            w1 = merged_list[i]
+            if w1.length < 0.30:
+                continue
+            d1 = w1.direction
+            n1 = w1.normal
+            for j in range(i + 1, len(merged_list)):
+                w2 = merged_list[j]
+                if w2.length < 0.30:
+                    continue
+                d2 = w2.direction
+                if abs(float(np.dot(d1, d2))) < cos_tol:
+                    continue
+                # Check lateral offset of w2's endpoints from w1's centerline
+                lat_s = abs(float(np.dot(w2.start - w1.start, n1)))
+                lat_e = abs(float(np.dot(w2.end - w1.start, n1)))
+                if max(lat_s, lat_e) > lateral_tol:
+                    continue
+
+                # Project w2 endpoints onto w1's 1D line coordinate u
+                u1_0, u1_1 = 0.0, w1.length
+                u2_s = float(np.dot(w2.start - w1.start, d1))
+                u2_e = float(np.dot(w2.end - w1.start, d1))
+                u2_0, u2_1 = min(u2_s, u2_e), max(u2_s, u2_e)
+
+                # Compute gap between [u1_0, u1_1] and [u2_0, u2_1]
+                if u2_0 >= u1_1:
+                    gap = u2_0 - u1_1
+                    gap_u0, gap_u1 = u1_1, u2_0
+                elif u1_0 >= u2_1:
+                    gap = u1_0 - u2_1
+                    gap_u0, gap_u1 = u2_1, u1_0
+                else:
+                    continue  # overlapping, not separated
+
+                if gap > max_door_gap:
+                    continue
+
+                # For doorway-sized gaps (0.65m .. 2.40m), verify header points OR compatible partition alignment
+                is_door_gap = gap >= min_door_gap
+                if is_door_gap:
+                    has_header = False
+                    if len(hdr_pts) > 0:
+                        rel_h = hdr_pts - w1.start[None, :]
+                        uh = rel_h @ d1
+                        ph = np.abs(rel_h @ n1)
+                        hdr_cnt = int(np.count_nonzero((uh >= gap_u0) & (uh <= gap_u1) & (ph <= max(w1.thickness, w2.thickness) * 0.5 + 0.14)))
+                        has_header = hdr_cnt >= 3
+                    compatible_partition = (abs(w1.thickness - w2.thickness) <= 0.12) and (min(w1.length, w2.length) >= 0.45)
+                    if not (has_header or compatible_partition):
+                        continue
+
+                if gap < best_gap:
+                    best_gap = gap
+                    best_pair = (i, j, u2_s, u2_e, gap, gap_u0, gap_u1, is_door_gap)
+
+        if best_pair is not None:
+            i, j, u2_s, u2_e, gap, gap_u0, gap_u1, is_door_gap = best_pair
+            w1 = merged_list[i]
+            w2 = merged_list[j]
+            d1 = w1.direction
+            n1 = w1.normal
+
+            u_min = min(0.0, u2_s, u2_e)
+            u_max = max(w1.length, u2_s, u2_e)
+            # Weighted average centerline lateral shift
+            lat_w2 = float(np.dot(0.5 * (w2.start + w2.end) - w1.start, n1))
+            lat_mid = (lat_w2 * w2.length) / max(w1.length + w2.length, 1e-6)
+            p_start = w1.start + d1 * u_min + n1 * lat_mid
+            p_end = w1.start + d1 * u_max + n1 * lat_mid
+            thk = (w1.thickness * w1.length + w2.thickness * w2.length) / max(w1.length + w2.length, 1e-6)
+
+            merged = AnalyticalWall(
+                wall_id=w1.wall_id,
+                name=w1.name,
+                p_start=p_start,
+                p_end=p_end,
+                base_z=w1.base_z,
+                height=max(w1.height, w2.height),
+                raw_thickness=thk,
+                wall_type=w1.wall_type,
+                exact_as_built=exact_as_built,
+            )
+            merged.level_id = getattr(w1, "level_id", "Level_00")
+            merged.level_name = getattr(w1, "level_name", "00_Ground_Floor")
+            merged.surface_support = round(0.5 * (getattr(w1, "surface_support", 1.0) + getattr(w2, "surface_support", 1.0)), 3)
+            merged.double_sided = getattr(w1, "double_sided", False) or getattr(w2, "double_sided", False)
+
+            # Re-map existing openings from w1 and w2 onto merged wall coordinates
+            for op in w1.openings:
+                new_off = float(op["offset"]) - u_min
+                merged.openings.append({**op, "offset": round(new_off, 3)})
+            w2_reversed = float(np.dot(w2.direction, d1)) < 0
+            for op in w2.openings:
+                op_u_in_w1 = (u2_s - float(op["offset"])) if w2_reversed else (u2_s + float(op["offset"]))
+                new_off = op_u_in_w1 - u_min
+                merged.openings.append({**op, "offset": round(new_off, 3)})
+
+            if is_door_gap and story_h >= 2.0:
+                door_center = 0.5 * (gap_u0 + gap_u1) - u_min
+                door_w = snap_to_catalog(gap, STANDARD_DOOR_WIDTHS, tolerance=0.14) if not exact_as_built else round(gap, 3)
+                op_idx = len(merged.openings) + 1
+                merged.add_opening(
+                    opening_id=f"OP_{merged.wall_id}_M{op_idx}",
+                    name=f"Merged Door {merged.wall_id}_{op_idx}",
+                    offset_from_start=round(door_center, 3),
+                    width=door_w,
+                    height=min(2.134, max(1.95, story_h - 0.10)),
+                    sill_z=floor_z,
+                    opening_type="Door",
+                )
+
+            merged_list[i] = merged
+            merged_list.pop(j)
+            changed = True
+
+    return merged_list
 
 
 def _snap_wall_endpoints(walls_bac, tol=0.35):
@@ -1252,16 +1404,29 @@ def extract_custom_elements(
         if area_m2 < 0.12 or area_m2 > 25.0:
             continue
 
-        # Heuristic semantic category for Revit DirectShape BuiltInCategory tagging
+        # Compute proximity to nearest wall for semantic classification (eliminates IfcBuildingElementProxy)
+        cx, cy = float(np.mean(pts[:, 0])), float(np.mean(pts[:, 1]))
+        min_wall_dist = float("inf")
+        for w in walls:
+            rel = np.array([cx, cy]) - w.start
+            u_p = float(np.clip(np.dot(rel, w.direction), 0.0, w.length))
+            closest = w.start + w.direction * u_p
+            d_w = float(np.linalg.norm(np.array([cx, cy]) - closest))
+            if d_w < min_wall_dist:
+                min_wall_dist = d_w
+
+        # Classify every custom element into a specific IFC4/Revit semantic category (0 Proxy fallbacks)
         base_off = z0 - floor_z
-        if base_off <= 0.35 and 0.70 <= height <= 1.15 and max(dx, dy) >= 1.10:
-            cat, revit_cat = "Casework", "OST_Casework"
-        elif base_off <= 0.35 and height >= 1.60 and max(dx, dy) <= 1.20:
+        if base_off <= 0.35 and height >= 1.55 and max(dx, dy) <= 1.25:
             cat, revit_cat = "Columns", "OST_Columns"
-        elif base_off <= 0.35 and height <= 1.20:
+        elif base_off <= 0.45 and height <= 1.15 and area_m2 <= 0.85 and min_wall_dist <= 0.55:
+            cat, revit_cat = "SanitaryTerminal", "OST_PlumbingFixtures"
+        elif base_off <= 0.35 and 0.65 <= height <= 1.25 and max(dx, dy) >= 1.05:
+            cat, revit_cat = "Casework", "OST_Casework"
+        elif base_off <= 0.40 and height <= 1.35:
             cat, revit_cat = "Furniture", "OST_Furniture"
         else:
-            cat, revit_cat = "SpecialityEquipment", "OST_SpecialityEquipment"
+            cat, revit_cat = "MechanicalEquipment", "OST_MechanicalEquipment"
 
         c_idx = elem_id_offset + len(custom_elements) + 1
         custom_elements.append({
@@ -1415,7 +1580,7 @@ class SpatialBIMExtractor:
             st_xyz = xyz[st_mask]
             st_nor = normals[st_mask]
 
-            # 3. 3D Planar Patch Wall Extraction + Opposing-Face Pairing
+            # 3. 3D Planar Patch Wall Extraction + Collinear Doorway Merging + Corner Closure
             walls = extract_planar_walls(
                 st_xyz, st_nor,
                 floor_z=floor_z,
@@ -1427,6 +1592,10 @@ class SpatialBIMExtractor:
                 exact_as_built=self.exact_as_built,
                 segmenter=self.segmenter,
             )
+            walls = merge_collinear_walls_and_extract_doors(
+                walls, st_xyz, floor_z, ceiling_z, exact_as_built=self.exact_as_built
+            )
+            walls = extend_wall_endpoints_for_closure(walls, max_extension=0.65)
             joins = mitre_wall_network(walls)
 
             for w in walls:
