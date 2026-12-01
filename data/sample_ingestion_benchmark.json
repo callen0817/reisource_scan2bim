@@ -1,0 +1,56 @@
+{
+  "generated_at": "2026-12-01T15:32:01.561894",
+  "projects_ingested": 2,
+  "results": [
+    {
+      "project": "AV_ScanAR_Test Scan-to-BIM Model",
+      "dominant_orientation_deg": 77.59,
+      "counts": {
+        "levels": 2,
+        "slabs": 1,
+        "ceilings": 1,
+        "walls": 11,
+        "columns": 0,
+        "beams": 1,
+        "doors": 2,
+        "windows": 1,
+        "spaces": 0,
+        "custom_elements": 6
+      },
+      "mean_wall_recall_10cm": 0.6822,
+      "mean_surface_support": 0.559,
+      "mean_face_residual_mm": 36.15,
+      "wall_thickness_median_m": 0.152,
+      "wall_thickness_max_m": 0.152,
+      "over_thick_wall_count": 0,
+      "mean_space_poly_to_area_ratio": 1.0,
+      "elapsed_sec": 9.6,
+      "manifest_path": "data\\av_scanar_test_bim_manifest.json"
+    },
+    {
+      "project": "EyesOnPark_Auto Scan-to-BIM Model",
+      "dominant_orientation_deg": 61.62,
+      "counts": {
+        "levels": 2,
+        "slabs": 1,
+        "ceilings": 1,
+        "walls": 46,
+        "columns": 2,
+        "beams": 3,
+        "doors": 13,
+        "windows": 3,
+        "spaces": 5,
+        "custom_elements": 23
+      },
+      "mean_wall_recall_10cm": 0.804,
+      "mean_surface_support": 0.536,
+      "mean_face_residual_mm": 34.58,
+      "wall_thickness_median_m": 0.152,
+      "wall_thickness_max_m": 0.572,
+      "over_thick_wall_count": 1,
+      "mean_space_poly_to_area_ratio": 1.012,
+      "elapsed_sec": 32.64,
+      "manifest_path": "data\\eyesonpark_auto_bim_manifest.json"
+    }
+  ]
+}

@@ -80,6 +80,7 @@ class PretrainedSegmenter:
 
         req_z_bins = max(2, int((0.40 * story_h) / z_bin))
         hdr_bin_thresh = int(np.floor(1.95 / z_bin))
+        sill_bin_thresh = int(np.ceil(1.25 / z_bin))
         keep_sorted = np.zeros(len(s_keys), dtype=bool)
 
         for s, e in zip(starts, ends):
@@ -90,7 +91,8 @@ class PretrainedSegmenter:
             z_max_b = int(s_iz[s:e].max())
             z_span_bins = z_max_b - z_min_b + 1
             is_header = z_min_b >= hdr_bin_thresh
-            if z_span_bins < req_z_bins and not is_header:
+            is_sill = (z_min_b <= 2) and (z_max_b <= sill_bin_thresh) and (z_span_bins >= 2)
+            if z_span_bins < req_z_bins and not is_header and not is_sill:
                 continue
             # Local planarity / normal consistency: mean resultant length of 2*angle (mod pi)
             # (double-angle handles opposite wall faces in the same 10cm cell!)
@@ -99,7 +101,8 @@ class PretrainedSegmenter:
             c2 = np.mean(nx * nx - ny * ny)
             s2 = np.mean(2.0 * nx * ny)
             coherence = float(np.hypot(c2, s2))
-            if coherence >= (0.55 if is_header else 0.45):
+            req_coh = 0.65 if is_sill else (0.55 if is_header else 0.45)
+            if coherence >= req_coh:
                 keep_sorted[s:e] = True
 
         out_mask = np.zeros(n_pts, dtype=bool)

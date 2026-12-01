@@ -16,6 +16,7 @@ from collections import deque
 import math
 import numpy as np
 
+from .learned_architectural_priors import get_beam_priors, get_window_priors
 from .pretrained_segmentation import PretrainedSegmenter
 from .walls_engine import (
     AnalyticalWall,
@@ -53,12 +54,12 @@ def voxel_downsample(xyz, voxel_size=0.05, normals=None):
     return down_xyz, down_n
 
 
-def ensure_oriented_normals(xyz, normals=None, navvis_index=None):
+def ensure_oriented_normals(xyz, normals=None, navvis_index=None, scanner_positions=None):
     """
     Returns unit-length oriented 3D surface normals (N, 3).
     - If pre-oriented normals are provided (e.g. from E57 nor:normalX/Y/Z), normalizes them.
     - Otherwise estimates normals via Open3D and orients them toward the nearest NavVis
-      camera pose (or interior centroid when no trajectory is available).
+      camera pose or terrestrial E57 scanner station (falling back to interior centroid).
     """
     if normals is not None and len(normals) == len(xyz):
         n = np.asarray(normals, dtype=float)
@@ -75,13 +76,17 @@ def ensure_oriented_normals(xyz, normals=None, navvis_index=None):
     pcd.estimate_normals(search_param=o3d.geometry.KDTreeSearchParamHybrid(radius=0.13, max_nn=18))
     n = np.asarray(pcd.normals, dtype=float)
 
-    # Orient normals consistently toward scanner camera positions (or room centroid)
+    # Orient normals consistently toward scanner camera/station positions (or room centroid)
     cam_pts = []
     if navvis_index and navvis_index.get("panos"):
         for p in navvis_index["panos"]:
             gp = p.get("global_pose")
             if gp and len(gp) >= 3:
-                cam_pts.append(gp)
+                cam_pts.append(gp[:3])
+    if scanner_positions:
+        for sp in scanner_positions:
+            if sp is not None and len(sp) >= 3:
+                cam_pts.append([float(sp[0]), float(sp[1]), float(sp[2])])
 
     if cam_pts:
         from scipy.spatial import cKDTree
@@ -134,11 +139,32 @@ def _rot2d(xy, angle_rad):
     return np.column_stack([xy[:, 0] * c - xy[:, 1] * s, xy[:, 0] * s + xy[:, 1] * c])
 
 
-def detect_elevation_datums(z_vals, bin_size=0.02, min_separation=0.6):
-    """Single-story Z-histogram elevation datum detector (kept for API compatibility)."""
+def detect_elevation_datums(z_vals, bin_size=0.02, min_separation=0.6, floor_z_pts=None, ceil_z_pts=None):
+    """
+    Single-story Z-histogram elevation datum detector.
+    When upward-normal `floor_z_pts` and downward-normal `ceil_z_pts` are supplied,
+    separates true finished floors from desk/counter tops and true ceilings from floors.
+    Always enforces a realistic minimum clear story height (>= 1.85m) when selecting ceilings.
+    """
     z_min, z_max = float(np.min(z_vals)), float(np.max(z_vals))
     if z_max - z_min < 0.2:
         return z_min, z_max, z_max
+
+    # Normal-separated path (robust against desks, counters, and sidewalk steps)
+    if floor_z_pts is not None and ceil_z_pts is not None and len(floor_z_pts) >= 50 and len(ceil_z_pts) >= 50:
+        span = z_max - z_min
+        f_hi = min(z_min + max(2.0, 0.45 * span), z_max - 1.5)
+        f_z = _find_strongest_z_peak(floor_z_pts, z_min - 0.05, max(z_min + 0.5, f_hi), bin_size=0.03)
+        if f_z is None:
+            f_z = _find_strongest_z_peak(floor_z_pts, z_min - 0.05, z_max, bin_size=0.03)
+        if f_z is not None:
+            c_lo = f_z + 1.90
+            c_hi = min(z_max + 0.05, f_z + 5.00)
+            c_z = _find_strongest_z_peak(ceil_z_pts, c_lo, c_hi, bin_size=0.03) if c_hi > c_lo + 0.1 else None
+            if c_z is not None:
+                d_z = _find_strongest_z_peak(ceil_z_pts, c_z + 0.35, min(z_max + 0.05, f_z + 5.50), bin_size=0.04)
+                return round(f_z, 3), round(c_z, 3), round(d_z if d_z is not None else c_z, 3)
+
     bins = max(20, int(np.ceil((z_max - z_min) / bin_size)))
     hist, edges = np.histogram(z_vals, bins=bins)
     centers = 0.5 * (edges[:-1] + edges[1:])
@@ -153,12 +179,18 @@ def detect_elevation_datums(z_vals, bin_size=0.02, min_separation=0.6):
         z_c = float(centers[idx])
         if all(abs(z_c - p) >= min_separation for p in peaks):
             peaks.append(z_c)
-        if len(peaks) >= 4:
+        if len(peaks) >= 6:
             break
     peaks.sort()
     floor_z = peaks[0] if peaks else z_min
-    ceiling_z = peaks[1] if len(peaks) > 1 else max(floor_z + 2.4, z_max - 0.3)
-    deck_z = peaks[-1] if len(peaks) > 2 else ceiling_z
+    # Never pick a desk/counter (< 1.85m above floor) as the ceiling datum
+    ceil_candidates = [p for p in peaks if p >= floor_z + 1.85]
+    if ceil_candidates:
+        ceiling_z = ceil_candidates[0]
+        deck_z = ceil_candidates[-1]
+    else:
+        ceiling_z = peaks[1] if len(peaks) > 1 and (peaks[1] - floor_z) >= 1.5 else max(floor_z + 2.4, z_max - 0.3)
+        deck_z = peaks[-1] if len(peaks) > 2 else ceiling_z
     return round(floor_z, 3), round(ceiling_z, 3), round(deck_z, 3)
 
 
@@ -252,7 +284,7 @@ def detect_building_stories(xyz, normals=None, navvis_index=None):
     if not stories:
         span = z_max - z_min
         if span <= 4.8:
-            f_z, c_z, _ = detect_elevation_datums(z_vals)
+            f_z, c_z, _ = detect_elevation_datums(z_vals, floor_z_pts=floor_z_pts, ceil_z_pts=ceil_z_pts)
             stories.append({
                 "id": "Level_00",
                 "name": "00_Ground_Floor",
@@ -277,20 +309,24 @@ def detect_building_stories(xyz, normals=None, navvis_index=None):
             slab_peaks.sort()
 
             if len(slab_peaks) < 2:
-                f_z, c_z, _ = detect_elevation_datums(z_vals)
+                f_z, c_z, _ = detect_elevation_datums(z_vals, floor_z_pts=floor_z_pts, ceil_z_pts=ceil_z_pts)
                 stories.append({"id": "Level_00", "name": "00_Ground_Floor", "floor_z": float(f_z), "ceiling_z": float(c_z)})
             else:
                 for idx in range(len(slab_peaks)):
                     f_z = round(slab_peaks[idx], 3)
                     if idx + 1 < len(slab_peaks):
                         next_f = slab_peaks[idx + 1]
-                        c_hi = min(next_f - 0.15, f_z + 4.4)
-                        c_z = _find_strongest_z_peak(ceil_z_pts, f_z + 2.15, c_hi) or round(min(next_f - 0.30, f_z + 3.0), 3)
+                        c_hi = min(next_f - 0.15, f_z + 4.8)
+                        c_z = _find_strongest_z_peak(ceil_z_pts, f_z + 2.00, c_hi) or round(min(next_f - 0.30, f_z + 3.0), 3)
                     else:
-                        c_z = _find_strongest_z_peak(ceil_z_pts, f_z + 2.15, min(z_max, f_z + 4.2))
+                        c_z = _find_strongest_z_peak(ceil_z_pts, f_z + 2.00, min(z_max, f_z + 4.8))
                         if c_z is None:
                             continue
-                    stories.append({"id": f"Level_{idx:02d}", "name": f"Level_{idx:02d}", "floor_z": float(f_z), "ceiling_z": float(c_z)})
+                    if np.count_nonzero((z_vals >= f_z - 0.2) & (z_vals <= c_z + 0.2)) >= 300:
+                        stories.append({"id": f"Level_{idx:02d}", "name": f"Level_{idx:02d}", "floor_z": float(f_z), "ceiling_z": float(c_z)})
+                if not stories:
+                    f_z, c_z, _ = detect_elevation_datums(z_vals, floor_z_pts=floor_z_pts, ceil_z_pts=ceil_z_pts)
+                    stories.append({"id": "Level_00", "name": "00_Ground_Floor", "floor_z": float(f_z), "ceiling_z": float(c_z)})
 
     # Populate next_floor_z for structural beam plenum detection
     for idx, st in enumerate(stories):
@@ -472,6 +508,8 @@ def extract_planar_walls(
     wall_id_offset=0,
     exact_as_built=True,
     segmenter=None,
+    scanner_oriented_normals=True,
+    slab_polygons=None,
 ):
     """
     Normal-clustered 3D planar wall face segmentation + opposing-face wall pairing.
@@ -607,18 +645,29 @@ def extract_planar_walls(
             # Opposite normals: n1 . n2 < -0.95
             if float(np.dot(f1["n"], f2["n"])) > -0.95:
                 continue
-            # Signed thickness: f1 faces +n1, f2 faces -n1, so wall body lies behind both faces
-            # Point on f1 has p . n1 = d1; point on f2 has p . (-n1) = d2 => p . n1 = -d2
-            sep = f1["d"] - (-f2["d"])
-            # Accept either outward-facing or inward-facing pair (depending on normal sign)
-            abs_sep = abs(f1["d"] + f2["d"])
-            if not (0.07 <= abs_sep <= 0.55):
-                continue
+            # Signed wall thickness: when normals point outward into rooms (toward scanner),
+            # a solid wall between opposing faces satisfies d1 + d2 > 0, whereas two opposing walls
+            # of a narrow closet/alcove facing across empty air satisfy d1 + d2 < 0.
+            signed_sep = f1["d"] + f2["d"]
+            if scanner_oriented_normals:
+                if not (0.07 <= signed_sep <= 0.62):
+                    continue
+                abs_sep = signed_sep
+            else:
+                abs_sep = abs(signed_sep)
+                if not (0.07 <= abs_sep <= 0.42):
+                    continue
             # Note: since t2 = -t1 for opposite normals, f2's u range in f1's tangent frame is [-f2.u1, -f2.u0]
             f2_u0_in_f1 = -f2["u1"]
             f2_u1_in_f1 = -f2["u0"]
             ov = min(f1["u1"], f2_u1_in_f1) - max(f1["u0"], f2_u0_in_f1)
             if ov < 0.35:
+                continue
+            # Thick structural/masonry party walls (>0.34m) must have strong support on both faces;
+            # extra-thick demising/chase walls (>0.42m) must also span >= 1.8m overlap.
+            if abs_sep > 0.34 and min(f1["support"], f2["support"]) < 0.34:
+                continue
+            if abs_sep > 0.42 and ov < 1.80:
                 continue
             score = ov / (abs_sep + 0.1)
             if score > best_score:
@@ -630,7 +679,7 @@ def extract_planar_walls(
             f1["used"] = True
             f2["used"] = True
             d_mid = 0.5 * (f1["d"] - f2["d"])
-            thk = float(np.clip(abs(f1["d"] + f2["d"]), 0.09, 0.50))
+            thk = float(np.clip(abs(f1["d"] + f2["d"]), 0.085, 0.62))
             u0 = min(f1["u0"], -f2["u1"])
             u1 = max(f1["u1"], -f2["u0"])
             p_start_bac = f1["n"] * d_mid + f1["t"] * u0
@@ -641,6 +690,7 @@ def extract_planar_walls(
                 "thickness": thk,
                 "support": round(0.5 * (f1["support"] + f2["support"]), 3),
                 "double_sided": True,
+                "is_ortho": f1["ang_deg"] in (0.0, 90.0, 180.0, 270.0),
                 "wall_type": "Exterior" if thk >= 0.17 else "Interior",
             })
         elif (f1["u1"] - f1["u0"]) >= 0.55 and f1["support"] >= 0.30:
@@ -656,6 +706,7 @@ def extract_planar_walls(
                 "thickness": thk,
                 "support": round(f1["support"], 3),
                 "double_sided": False,
+                "is_ortho": f1["ang_deg"] in (0.0, 90.0, 180.0, 270.0),
                 "wall_type": "Exterior" if (f1["u1"] - f1["u0"]) >= 2.0 else "Interior",
             })
 
@@ -685,6 +736,73 @@ def extract_planar_walls(
                         break
         if not is_dup:
             deduped.append(wb)
+
+    # 4b. Reject tiny diagonal corner-noise slivers adjacent to orthogonal walls
+    ortho_walls = [w for w in deduped if w.get("is_ortho", True)]
+    if ortho_walls:
+        cleaned = []
+        for wb in deduped:
+            if not wb.get("is_ortho", True):
+                L = float(np.linalg.norm(wb["p_end"] - wb["p_start"]))
+                if L < 0.90:
+                    mid = 0.5 * (wb["p_start"] + wb["p_end"])
+                    near_ortho = False
+                    for ow in ortho_walls:
+                        ov = ow["p_end"] - ow["p_start"]
+                        oL = float(np.linalg.norm(ov))
+                        if oL < 1e-4:
+                            continue
+                        t = float(np.clip(np.dot(mid - ow["p_start"], ov) / (oL * oL), 0.0, 1.0))
+                        if float(np.linalg.norm(mid - (ow["p_start"] + t * ov))) < 0.30:
+                            near_ortho = True
+                            break
+                    if near_ortho:
+                        continue
+            cleaned.append(wb)
+        deduped = cleaned
+
+    # 4c. Reject stray outdoor site/neighbor walls far outside the detected floor slab footprint
+    if slab_polygons:
+        slab_polys_bac = [
+            _rot2d(np.asarray(poly, dtype=float), -dominant_angle)
+            for poly in slab_polygons
+            if poly and len(poly) >= 3
+        ]
+        if slab_polys_bac:
+            def _pt_near_poly(pt, poly, margin=1.8):
+                # Fast bounding-box reject
+                if (
+                    pt[0] < poly[:, 0].min() - margin or pt[0] > poly[:, 0].max() + margin
+                    or pt[1] < poly[:, 1].min() - margin or pt[1] > poly[:, 1].max() + margin
+                ):
+                    return False
+                # Ray-casting point-in-polygon check
+                inside = False
+                n_v = len(poly)
+                j = n_v - 1
+                for i in range(n_v):
+                    xi, yi = poly[i, 0], poly[i, 1]
+                    xj, yj = poly[j, 0], poly[j, 1]
+                    if ((yi > pt[1]) != (yj > pt[1])) and (pt[0] < (xj - xi) * (pt[1] - yi) / ((yj - yi) + 1e-12) + xi):
+                        inside = not inside
+                    j = i
+                if inside:
+                    return True
+                # Distance to polygon edges
+                p_next = np.roll(poly, -1, axis=0)
+                seg = p_next - poly
+                l2 = np.sum(seg * seg, axis=1)
+                t = np.clip(np.sum((pt[None, :] - poly) * seg, axis=1) / np.maximum(l2, 1e-9), 0.0, 1.0)
+                proj = poly + t[:, None] * seg
+                return float(np.min(np.linalg.norm(proj - pt[None, :], axis=1))) <= margin
+
+            in_bounds = []
+            for wb in deduped:
+                mid = 0.5 * (wb["p_start"] + wb["p_end"])
+                if any(_pt_near_poly(mid, sp, margin=1.8) for sp in slab_polys_bac):
+                    in_bounds.append(wb)
+            if len(in_bounds) >= max(2, int(0.5 * len(deduped))):
+                deduped = in_bounds
 
     # 5. Snap nearby orthogonal/angled wall endpoints (L-corners & T-junctions) for watertight joins
     _snap_wall_endpoints(deduped, tol=0.35)
@@ -910,27 +1028,36 @@ def _snap_wall_endpoints(walls_bac, tol=0.35):
 def _detect_wall_openings_2d(wall, story_xyz, floor_z, ceiling_z, bin_w=0.10):
     """
     Projects points near the wall onto its 2D (u, z) elevation plane to detect both
-    Doors (void down to floor with header above) and Windows (void with sill below + header above).
+    Doors (void down to floor with header above) and Windows (void with empirical sill
+    below and/or header above, calibrated from ReiSource's IFC corpus priors).
+    Measures actual sill_z and head_z from the local (u, z) profile and skips overlaps
+    with already-registered openings.
     """
     story_h = ceiling_z - floor_z
-    if wall.length < 1.5 or story_h < 2.1:
+    if wall.length < 1.4 or story_h < 2.0:
         return
 
+    win_priors = get_window_priors()
     rel = story_xyz[:, :2] - wall.start[None, :]
     u = rel @ wall.direction
     perp = np.abs(rel @ wall.normal)
     z = story_xyz[:, 2]
-    mask = (u >= 0.0) & (u <= wall.length) & (perp <= wall.thickness * 0.5 + 0.12) & (z >= floor_z + 0.10) & (z <= ceiling_z - 0.05)
-    if np.count_nonzero(mask) < 40:
+    # Tight band around wall face captures solid wall while excluding recessed window glass
+    face_band = wall.thickness * 0.5 + 0.10
+    mask = (u >= 0.0) & (u <= wall.length) & (perp <= face_band) & (z >= floor_z + 0.10) & (z <= ceiling_z - 0.05)
+    if np.count_nonzero(mask) < 35:
         return
 
     u_l = u[mask]
     z_l = z[mask]
     n_bins = max(6, int(math.floor(wall.length / bin_w)))
 
-    sill_mask = (z_l >= floor_z + 0.15) & (z_l <= floor_z + 0.85)
-    mid_mask = (z_l >= floor_z + 0.90) & (z_l <= floor_z + 1.90)
-    hdr_mask = (z_l >= floor_z + 2.00) & (z_l <= ceiling_z - 0.05)
+    sill_hi = min(floor_z + win_priors["sill_max"], floor_z + 1.20)
+    sill_mask = (z_l >= floor_z + 0.12) & (z_l <= sill_hi)
+    mid_lo = floor_z + 1.05
+    mid_hi = min(floor_z + 1.95, ceiling_z - 0.25)
+    mid_mask = (z_l >= mid_lo) & (z_l <= mid_hi)
+    hdr_mask = (z_l >= floor_z + 1.98) & (z_l <= ceiling_z - 0.05)
 
     sill_cnt, _ = np.histogram(u_l[sill_mask], bins=n_bins, range=(0.0, wall.length))
     mid_cnt, _ = np.histogram(u_l[mid_mask], bins=n_bins, range=(0.0, wall.length))
@@ -941,7 +1068,11 @@ def _detect_wall_openings_2d(wall, story_xyz, floor_z, ceiling_z, bin_w=0.10):
     if med_mid < 2.0:
         return
 
-    low_mid = mid_cnt <= max(0.0, 0.15 * med_mid)
+    nz_sill = sill_cnt[sill_cnt > 0]
+    med_sill = float(np.median(nz_sill)) if len(nz_sill) > 0 else med_mid
+
+    # Gaps where mid-height wall face drops to <= 22% of typical wall density
+    low_mid = mid_cnt <= max(0.0, 0.22 * med_mid)
     in_gap = False
     gap_start = 0
     for i, is_low in enumerate(low_mid):
@@ -951,37 +1082,63 @@ def _detect_wall_openings_2d(wall, story_xyz, floor_z, ceiling_z, bin_w=0.10):
         elif (not is_low or i == n_bins - 1) and in_gap:
             end_i = i if not is_low else i + 1
             in_gap = False
-            gap_w = (end_i - gap_start) * bin_w
-            center_off = 0.5 * (gap_start + end_i) * bin_w
-            if center_off <= 0.35 or (wall.length - center_off) <= 0.35:
+            gap_bins = end_i - gap_start
+            gap_w = gap_bins * bin_w
+            u_g0 = gap_start * bin_w
+            u_g1 = end_i * bin_w
+            center_off = 0.5 * (u_g0 + u_g1)
+            if center_off <= 0.30 or (wall.length - center_off) <= 0.30:
                 continue
 
-            has_header = int(np.sum(hdr_cnt[gap_start:end_i])) >= 1 or np.count_nonzero(hdr_mask) < 10
+            # Skip if already overlaps an existing opening on this wall
+            if any(abs(float(op["offset"]) - center_off) < 0.5 * (float(op["width"]) + gap_w) for op in wall.openings):
+                continue
+
+            hdr_pts = int(np.sum(hdr_cnt[gap_start:end_i]))
             sill_pts = int(np.sum(sill_cnt[gap_start:end_i]))
-            if not has_header:
-                continue
+            has_header = hdr_pts >= 1 or np.count_nonzero(hdr_mask) < 10
 
-            if sill_pts <= max(1, int(0.15 * med_mid * (end_i - gap_start))) and 0.70 <= gap_w <= 2.15:
-                snapped_w = snap_to_catalog(gap_w, STANDARD_DOOR_WIDTHS, tolerance=0.12)
+            # Measure actual sill elevation and header elevation inside the gap
+            in_u = (u_l >= u_g0) & (u_l <= u_g1)
+            gap_sill_z = z_l[in_u & sill_mask]
+            gap_hdr_z = z_l[in_u & hdr_mask]
+
+            # Door: sparse/empty sill AND sparse/empty mid-height, with header support
+            if has_header and sill_pts <= max(1, int(0.18 * med_sill * gap_bins)) and 0.68 <= gap_w <= 2.25:
+                door_w = round(gap_w, 3) if wall.exact_as_built else snap_to_catalog(gap_w, STANDARD_DOOR_WIDTHS, tolerance=0.12)
+                meas_head = float(np.percentile(gap_hdr_z, 10)) if len(gap_hdr_z) >= 4 else (floor_z + min(2.24, story_h - 0.10))
+                door_h = float(np.clip(meas_head - floor_z, 1.95, min(2.60, story_h - 0.08)))
                 op_idx = len(wall.openings) + 1
                 wall.add_opening(
                     opening_id=f"OP_{wall.wall_id}_{op_idx}",
                     name=f"Detected Door {wall.wall_id}_{op_idx}",
                     offset_from_start=round(center_off, 3),
-                    width=snapped_w,
-                    height=min(2.134, max(1.95, story_h - 0.10)),
+                    width=door_w,
+                    height=round(door_h, 3),
                     sill_z=floor_z,
                     opening_type="Door",
                 )
-            elif sill_pts >= max(3, int(0.35 * med_mid * (end_i - gap_start))) and 0.60 <= gap_w <= 3.20:
+            # Window: solid sill below (even low 0.25m..1.15m sill!) and sparse mid-height
+            elif (
+                sill_pts >= max(3, int(0.28 * med_sill * gap_bins))
+                and win_priors["width_min"] <= gap_w <= win_priors["width_max"]
+                and (has_header or wall.wall_type.startswith("Exterior") or not getattr(wall, "double_sided", True))
+            ):
+                meas_sill = float(np.percentile(gap_sill_z, 90)) if len(gap_sill_z) >= 3 else (floor_z + win_priors["sill_median"])
+                meas_sill = float(np.clip(meas_sill, floor_z + win_priors["sill_min"], floor_z + win_priors["sill_max"]))
+                if len(gap_hdr_z) >= 4:
+                    meas_head = float(np.percentile(gap_hdr_z, 10))
+                else:
+                    meas_head = min(ceiling_z - 0.12, meas_sill + win_priors["height_median"])
+                win_h = float(np.clip(meas_head - meas_sill, win_priors["height_min"], max(0.75, ceiling_z - meas_sill - 0.06)))
                 op_idx = len(wall.openings) + 1
                 wall.add_opening(
                     opening_id=f"WIN_{wall.wall_id}_{op_idx}",
                     name=f"Detected Window {wall.wall_id}_{op_idx}",
                     offset_from_start=round(center_off, 3),
                     width=round(gap_w, 3),
-                    height=min(1.35, max(0.80, story_h - 1.15)),
-                    sill_z=round(floor_z + 0.90, 3),
+                    height=round(win_h, 3),
+                    sill_z=round(meas_sill, 3),
                     opening_type="Window",
                 )
 
@@ -1118,6 +1275,7 @@ def extract_structural_beams(
     plenum_mask = (z >= ceiling_z + 0.08) & (z <= min(next_floor_z - 0.08, ceiling_z + 0.75))
     bmask = drop_mask | plenum_mask
     cand_xyz = story_xyz[bmask]
+    cand_nor = story_normals[bmask] if (story_normals is not None and len(story_normals) == len(story_xyz)) else None
     if len(cand_xyz) < 40:
         return []
 
@@ -1135,9 +1293,11 @@ def extract_structural_beams(
         keep &= np.linalg.norm(xy - c[None, :], axis=1) > r
 
     rem_xyz = cand_xyz[keep]
+    rem_nor = cand_nor[keep] if cand_nor is not None else None
     if len(rem_xyz) < 35:
         return []
 
+    beam_priors = get_beam_priors()
     import open3d as o3d
     pcd = o3d.geometry.PointCloud()
     pcd.points = o3d.utility.Vector3dVector(rem_xyz)
@@ -1148,9 +1308,17 @@ def extract_structural_beams(
 
     beams = []
     for lbl in range(max_lbl + 1):
-        pts = rem_xyz[labels == lbl]
+        lbl_mask = labels == lbl
+        pts = rem_xyz[lbl_mask]
         if len(pts) < 28:
             continue
+
+        # Reject sloped/vaulted ceiling planes (real structural beams have vertical webs & horizontal soffits)
+        if rem_nor is not None:
+            az = np.abs(rem_nor[lbl_mask, 2])
+            sloped_frac = float(np.mean((az > 0.25) & (az < 0.82)))
+            if sloped_frac > 0.45:
+                continue
 
         xy_bac = _rot2d(pts[:, :2], -dominant_angle)
         centroid = xy_bac.mean(axis=0)
@@ -1177,9 +1345,13 @@ def extract_structural_beams(
         width = v1 - v0
         depth = max(0.10, z1 - z0)
 
-        if length < 1.20 or not (0.07 <= width <= 0.75) or not (0.08 <= depth <= 0.80):
+        if (
+            length < 1.20
+            or not (beam_priors["width_min"] <= width <= beam_priors["width_max"])
+            or not (beam_priors["depth_min"] <= depth <= beam_priors["depth_max"])
+        ):
             continue
-        if length / max(width, 1e-6) < 2.6:
+        if length / max(width, 1e-6) < 2.8:
             continue
 
         # Verify linear continuity along beam length
@@ -1214,22 +1386,37 @@ def extract_structural_beams(
     return beams
 
 
-def _segment_spaces(walls, x_min, x_max, y_min, y_max, floor_z, ceiling_z, level_id="Level_00", level_name="00_Ground_Floor", res=0.18):
-    """Segments enclosed architectural rooms (IfcSpace) via 2D occupancy-grid flood fill."""
+def _segment_spaces(walls, x_min, x_max, y_min, y_max, floor_z, ceiling_z, level_id="Level_00", level_name="00_Ground_Floor", res=0.18, dominant_angle=0.0):
+    """
+    Segments enclosed architectural rooms (IfcSpace) via BAC-aligned 2D occupancy-grid
+    flood fill and traces each room's true rectilinear boundary polygon (not a world AABB).
+    """
     if not walls:
         return []
-    nx = max(10, int(math.ceil((x_max - x_min) / res)) + 4)
-    ny = max(10, int(math.ceil((y_max - y_min) / res)) + 4)
+
+    # Rotate wall endpoints into Building-Aligned Coordinates (BAC) for exact room polygons
+    wall_segs_bac = []
+    all_pts_bac = []
+    for w in walls:
+        p_bac = _rot2d(np.vstack([w.start, w.end]), -dominant_angle)
+        wall_segs_bac.append((p_bac[0], p_bac[1], w.length))
+        all_pts_bac.append(p_bac)
+    merged_bac = np.vstack(all_pts_bac)
+    bx_min, by_min = float(merged_bac[:, 0].min()), float(merged_bac[:, 1].min())
+    bx_max, by_max = float(merged_bac[:, 0].max()), float(merged_bac[:, 1].max())
+
+    nx = max(10, int(math.ceil((bx_max - bx_min) / res)) + 4)
+    ny = max(10, int(math.ceil((by_max - by_min) / res)) + 4)
     if nx * ny > 250000:
         return []
 
     grid = np.zeros((ny, nx), dtype=np.uint8)
-    for w in walls:
-        steps = max(2, int(math.ceil(w.length / (res * 0.5))))
+    for p0, p1, wlen in wall_segs_bac:
+        steps = max(2, int(math.ceil(wlen / (res * 0.5))))
         ts = np.linspace(0.0, 1.0, steps)
-        pts = w.start[None, :] + ts[:, None] * (w.end - w.start)[None, :]
-        gx = np.clip(((pts[:, 0] - x_min) / res).astype(int) + 2, 0, nx - 1)
-        gy = np.clip(((pts[:, 1] - y_min) / res).astype(int) + 2, 0, ny - 1)
+        pts = p0[None, :] + ts[:, None] * (p1 - p0)[None, :]
+        gx = np.clip(((pts[:, 0] - bx_min) / res).astype(int) + 2, 0, nx - 1)
+        gy = np.clip(((pts[:, 1] - by_min) / res).astype(int) + 2, 0, ny - 1)
         grid[gy, gx] = 1
 
     visited = np.zeros_like(grid, dtype=bool)
@@ -1260,12 +1447,64 @@ def _segment_spaces(walls, x_min, x_max, y_min, y_max, floor_z, ceiling_z, level
                             cq.append((ny_i, nx_i))
                 area = len(comp) * (res ** 2)
                 if 2.0 <= area <= 500.0:
-                    ys = [c[0] for c in comp]
-                    xs = [c[1] for c in comp]
-                    rx_min = x_min + (min(xs) - 2) * res
-                    rx_max = x_min + (max(xs) - 1) * res
-                    ry_min = y_min + (min(ys) - 2) * res
-                    ry_max = y_min + (max(ys) - 1) * res
+                    comp_set = set(comp)
+                    edges = {}
+                    for cy, cx in comp:
+                        if (cy - 1, cx) not in comp_set:
+                            edges.setdefault((cx, cy), []).append((cx + 1, cy))
+                        if (cy + 1, cx) not in comp_set:
+                            edges.setdefault((cx + 1, cy + 1), []).append((cx, cy + 1))
+                        if (cy, cx - 1) not in comp_set:
+                            edges.setdefault((cx, cy + 1), []).append((cx, cy))
+                        if (cy, cx + 1) not in comp_set:
+                            edges.setdefault((cx + 1, cy), []).append((cx + 1, cy + 1))
+
+                    best_loop = []
+                    used_starts = set()
+                    for start_v in list(edges.keys()):
+                        if start_v in used_starts:
+                            continue
+                        loop = [start_v]
+                        curr = start_v
+                        for _ in range(len(edges) + 2):
+                            nxts = edges.get(curr)
+                            if not nxts:
+                                break
+                            nxt = nxts.pop(0)
+                            used_starts.add(curr)
+                            if nxt == start_v:
+                                break
+                            loop.append(nxt)
+                            curr = nxt
+                        if len(loop) > len(best_loop):
+                            best_loop = loop
+
+                    if len(best_loop) >= 4:
+                        bac_poly = np.array(
+                            [[bx_min + (vx - 2) * res, by_min + (vy - 2) * res] for vx, vy in best_loop],
+                            dtype=float,
+                        )
+                        simp_bac = _douglas_peucker(np.vstack([bac_poly, bac_poly[0]]), tol=res * 0.75)[:-1]
+                        if len(simp_bac) >= 3:
+                            world_poly = _rot2d(simp_bac, dominant_angle)
+                            poly_out = [[round(float(p[0]), 3), round(float(p[1]), 3)] for p in world_poly]
+                        else:
+                            poly_out = None
+                    else:
+                        poly_out = None
+
+                    if poly_out is None:
+                        ys = [c[0] for c in comp]
+                        xs = [c[1] for c in comp]
+                        rect_bac = np.array([
+                            [bx_min + (min(xs) - 2) * res, by_min + (min(ys) - 2) * res],
+                            [bx_min + (max(xs) - 1) * res, by_min + (min(ys) - 2) * res],
+                            [bx_min + (max(xs) - 1) * res, by_min + (max(ys) - 1) * res],
+                            [bx_min + (min(xs) - 2) * res, by_min + (max(ys) - 1) * res],
+                        ], dtype=float)
+                        world_poly = _rot2d(rect_bac, dominant_angle)
+                        poly_out = [[round(float(p[0]), 3), round(float(p[1]), 3)] for p in world_poly]
+
                     spaces.append({
                         "id": f"SPACE_{level_id}_{len(spaces)+1:02d}",
                         "name": f"Room {level_id}_{len(spaces)+1:02d}",
@@ -1274,12 +1513,7 @@ def _segment_spaces(walls, x_min, x_max, y_min, y_max, floor_z, ceiling_z, level
                         "area_m2": round(area, 2),
                         "elevation": floor_z,
                         "height": round(ceiling_z - floor_z, 3),
-                        "polygon": [
-                            [round(rx_min, 3), round(ry_min, 3)],
-                            [round(rx_max, 3), round(ry_min, 3)],
-                            [round(rx_max, 3), round(ry_max, 3)],
-                            [round(rx_min, 3), round(ry_max, 3)],
-                        ],
+                        "polygon": poly_out,
                     })
     return spaces
 
@@ -1474,7 +1708,15 @@ class SpatialBIMExtractor:
         else:
             xyz, normals = xyz_raw, nor_raw
 
-        normals = ensure_oriented_normals(xyz, normals=normals, navvis_index=navvis_index)
+        scanner_positions = cloud_data.get("scanner_positions")
+        has_scanner_orientation = bool(
+            (nor_raw is not None and len(nor_raw) == len(xyz_raw))
+            or (navvis_index and navvis_index.get("panos"))
+            or (scanner_positions and len(scanner_positions) > 0)
+        )
+        normals = ensure_oriented_normals(
+            xyz, normals=normals, navvis_index=navvis_index, scanner_positions=scanner_positions
+        )
         dominant_angle = estimate_dominant_axis_from_normals(normals)
         stories = detect_building_stories(xyz, normals=normals, navvis_index=navvis_index)
 
@@ -1580,7 +1822,7 @@ class SpatialBIMExtractor:
             st_xyz = xyz[st_mask]
             st_nor = normals[st_mask]
 
-            # 3. 3D Planar Patch Wall Extraction + Collinear Doorway Merging + Corner Closure
+            # 3. 3D Planar Patch Wall Extraction + Collinear Doorway Merging + Window/Door Pass + Corner Closure
             walls = extract_planar_walls(
                 st_xyz, st_nor,
                 floor_z=floor_z,
@@ -1591,10 +1833,15 @@ class SpatialBIMExtractor:
                 wall_id_offset=len(wall_dicts),
                 exact_as_built=self.exact_as_built,
                 segmenter=self.segmenter,
+                scanner_oriented_normals=has_scanner_orientation,
+                slab_polygons=floor_polys,
             )
             walls = merge_collinear_walls_and_extract_doors(
                 walls, st_xyz, floor_z, ceiling_z, exact_as_built=self.exact_as_built
             )
+            # Re-run 2D opening detection on merged walls so newly continuous walls get window/door checks
+            for w in walls:
+                _detect_wall_openings_2d(w, st_xyz, floor_z, ceiling_z)
             walls = extend_wall_endpoints_for_closure(walls, max_extension=0.65)
             joins = mitre_wall_network(walls)
 
@@ -1670,7 +1917,7 @@ class SpatialBIMExtractor:
                 wx_max = max(max(w.start[0], w.end[0]) for w in walls)
                 wy_min = min(min(w.start[1], w.end[1]) for w in walls)
                 wy_max = max(max(w.start[1], w.end[1]) for w in walls)
-                spaces.extend(_segment_spaces(walls, wx_min, wx_max, wy_min, wy_max, floor_z, ceiling_z, level_id=lvl_id, level_name=lvl_name))
+                spaces.extend(_segment_spaces(walls, wx_min, wx_max, wy_min, wy_max, floor_z, ceiling_z, level_id=lvl_id, level_name=lvl_name, dominant_angle=dominant_angle))
 
             # 7. Per-story QA recall
             recall = _compute_story_wall_recall(st_xyz, st_nor, walls, st_cols, floor_z, ceiling_z)

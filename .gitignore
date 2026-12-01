@@ -22,6 +22,7 @@ wheels/
 *.egg
 .env
 venv/
+.venv/
 ENV/
 
 # Large LiDAR point clouds & heavy raw scan formats
@@ -55,3 +56,4 @@ out/
 Thumbs.db
 desktop.ini
 *.log
+*.ifc.log.html

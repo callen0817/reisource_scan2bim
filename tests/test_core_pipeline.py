@@ -223,6 +223,77 @@ class TestCorePipeline(unittest.TestCase):
             self.assertEqual(inv["summary"]["raw_scans_only_count"], 1)
             self.assertEqual(inv["summary"]["bim_models_only_count"], 1)
 
+    def test_cluttered_single_story_datums_and_window_detection(self):
+        rng = np.random.default_rng(42)
+        # 8m x 5m room rotated 35 deg, floor at -0.58m, ceiling at +2.25m, plus heavy desk clutter at +0.18m
+        floor_xy = rng.uniform([0.0, 0.0], [8.0, 5.0], size=(2500, 2))
+        floor_pts = np.column_stack([floor_xy, rng.normal(-0.58, 0.004, size=2500)])
+        floor_nor = np.tile([0.0, 0.0, 1.0], (len(floor_pts), 1))
+
+        desk_xy = rng.uniform([1.0, 1.0], [6.0, 3.5], size=(1200, 2))
+        desk_pts = np.column_stack([desk_xy, rng.normal(0.18, 0.004, size=1200)])
+        desk_nor = np.tile([0.0, 0.0, 1.0], (len(desk_pts), 1))
+
+        ceil_pts = np.column_stack([floor_xy, rng.normal(2.25, 0.004, size=2500)])
+        ceil_nor = np.tile([0.0, 0.0, -1.0], (len(ceil_pts), 1))
+
+        # South wall with a 1.40m wide window (sill at floor+0.65m, head at floor+2.10m)
+        w_s = _sample_wall_box([0.0, 0.0], [8.0, 0.0], -0.58, 2.83, 0.152, seed=21)
+        win_mask = ~((w_s[:, 0] >= 3.3) & (w_s[:, 0] <= 4.7) & (w_s[:, 2] >= -0.58 + 0.65) & (w_s[:, 2] <= -0.58 + 2.15))
+        w_s = w_s[win_mask]
+        w_s_nor = np.where((w_s[:, 1:2] >= 0.0), [0.0, 1.0, 0.0], [0.0, -1.0, 0.0])
+
+        w_n = _sample_wall_box([0.0, 5.0], [8.0, 5.0], -0.58, 2.83, 0.152, seed=22)
+        w_n_nor = np.where((w_n[:, 1:2] <= 5.0), [0.0, -1.0, 0.0], [0.0, 1.0, 0.0])
+
+        w_w = _sample_wall_box([0.0, 0.0], [0.0, 5.0], -0.58, 2.83, 0.152, seed=23)
+        w_w_nor = np.where((w_w[:, 0:1] >= 0.0), [1.0, 0.0, 0.0], [-1.0, 0.0, 0.0])
+
+        w_e = _sample_wall_box([8.0, 0.0], [8.0, 5.0], -0.58, 2.83, 0.152, seed=24)
+        w_e_nor = np.where((w_e[:, 0:1] <= 8.0), [-1.0, 0.0, 0.0], [1.0, 0.0, 0.0])
+
+        xyz = np.vstack([floor_pts, desk_pts, ceil_pts, w_s, w_n, w_w, w_e])
+        nor = np.vstack([floor_nor, desk_nor, ceil_nor, w_s_nor, w_n_nor, w_w_nor, w_e_nor])
+
+        # Rotate the whole scene by 35 degrees to test BAC-aligned IfcSpace polygons
+        ang = math.radians(35.0)
+        c, s = math.cos(ang), math.sin(ang)
+        R = np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]])
+        xyz = xyz @ R.T
+        nor = nor @ R.T
+
+        extractor = SpatialBIMExtractor(target_lod=300, voxel_size=0.05, exact_as_built=True)
+        manifest = extractor.extract_from_pointcloud({"xyz": xyz, "normals": nor}, site_name="ClutteredRotatedRoom")
+
+        # Must recover floor (-0.58) and ceiling (+2.25), NOT desk height (+0.18)!
+        self.assertAlmostEqual(manifest["levels"][0]["elevation"], -0.58, delta=0.06)
+        self.assertAlmostEqual(manifest["levels"][1]["elevation"], 2.25, delta=0.06)
+        self.assertGreaterEqual(len(manifest["walls"]), 4)
+        self.assertGreaterEqual(len(manifest["windows"]), 1)
+        # Window width should preserve measured ~1.4m (not snapped to door catalog!)
+        self.assertGreaterEqual(manifest["windows"][0]["width"], 1.1)
+
+        # BAC-aligned space polygon area should closely match flood-fill area (ratio ~1.0, NOT ~2.0!)
+        from core.benchmark_engine import evaluate_manifest_qa
+        qa = evaluate_manifest_qa(manifest)
+        self.assertGreaterEqual(len(manifest["spaces"]), 1)
+        self.assertLess(qa["mean_space_poly_to_area_ratio"], 1.25)
+
+    def test_learned_priors_and_opening_exact_mode(self):
+        from core.learned_architectural_priors import get_beam_priors, get_door_width_catalog, get_wall_thickness_catalog, get_window_priors
+
+        self.assertGreaterEqual(len(get_wall_thickness_catalog()), 6)
+        self.assertGreaterEqual(len(get_door_width_catalog()), 5)
+        wp = get_window_priors()
+        self.assertLess(wp["sill_min"], wp["sill_max"])
+        bp = get_beam_priors()
+        self.assertLess(bp["width_min"], bp["width_max"])
+
+        # Exact mode and Windows should not snap width to door catalog
+        w = AnalyticalWall("WT", "Test", [0.0, 0.0], [5.0, 0.0], 0.0, 3.0, 0.152, exact_as_built=True)
+        w.add_opening("WIN_1", "Window 1", 2.5, 1.372, 1.5, sill_z=0.72, opening_type="Window")
+        self.assertAlmostEqual(w.openings[0]["width"], 1.372, places=3)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -11,23 +11,12 @@ Calibrated against real-world commercial BIM ground truth (Autodesk Revit 2027 +
 import math
 import numpy as np
 
-# Standard Architectural Assemblies calibrated from human Revit ground truth
-STANDARD_WALL_THICKNESSES = [
-    0.102, # 4" interior low divider / pony wall / exam divider (0.102m)
-    0.127, # 5" interior drywall partition (3-5/8" stud + 2x 5/8" GWB = 0.127m)
-    0.152, # 6" exterior / demising stud wall (5-1/2" stud + 2x 5/8" GWB = 0.152m)
-    0.200, # 8" CMU masonry / demising party wall (0.200m)
-    0.305, # 12" structural concrete pier / column return (0.305m)
-    0.610, # 24" chase / shaft structural wall (0.610m)
-]
+from .learned_architectural_priors import get_door_width_catalog, get_wall_thickness_catalog
 
-STANDARD_DOOR_WIDTHS = [
-    0.762, # 30" utility / closet
-    0.813, # 32" standard interior
-    0.914, # 36" ADA commercial standard (0.914m)
-    1.067, # 42" hospital / clinic service corridor
-    1.829, # 72" double commercial glass entrance
-]
+# Standard Architectural Assemblies calibrated from human Revit ground truth + IFC corpus
+STANDARD_WALL_THICKNESSES = get_wall_thickness_catalog()
+
+STANDARD_DOOR_WIDTHS = get_door_width_catalog()
 
 STANDARD_LEVEL_ELEVATIONS = [
     0.000, # Level 1 (Ground Floor Finish Datum)
@@ -81,15 +70,18 @@ class AnalyticalWall:
 
     def add_opening(self, opening_id, name, offset_from_start, width, height, sill_z=0.0, opening_type="Door"):
         """Adds a parametric opening that voids this host wall."""
-        snapped_w = snap_to_catalog(width, STANDARD_DOOR_WIDTHS)
+        if self.exact_as_built or opening_type == "Window":
+            final_w = round(float(width), 3)
+        else:
+            final_w = snap_to_catalog(width, STANDARD_DOOR_WIDTHS)
         self.openings.append({
             "id": opening_id,
             "name": name,
             "type": opening_type,
             "offset": float(offset_from_start),
-            "width": float(snapped_w),
-            "height": float(height),
-            "sill_z": float(sill_z)
+            "width": float(final_w),
+            "height": round(float(height), 3),
+            "sill_z": round(float(sill_z), 3)
         })
 
     def get_mitred_polygon(self, join_start=None, join_end=None):

@@ -189,6 +189,70 @@ class BIMBenchmarkEngine:
         }
         return report
 
+
+def _polygon_area_2d(poly):
+    if not poly or len(poly) < 3:
+        return 0.0
+    xs = np.array([p[0] for p in poly], dtype=float)
+    ys = np.array([p[1] for p in poly], dtype=float)
+    return 0.5 * float(abs(np.dot(xs, np.roll(ys, -1)) - np.dot(ys, np.roll(xs, -1))))
+
+
+def evaluate_manifest_qa(manifest):
+    """
+    Computes standardized self-contained Scan-to-BIM quality metrics for any manifest:
+    - Weighted wall cloud Recall@10cm across all stories
+    - Mean point-to-wall-face residual (mm)
+    - Wall thickness sanity (median, p90, fraction > 0.38m)
+    - Space polygon fidelity (ratio of traced polygon area to flood-fill area_m2)
+    - Total element counts (levels, walls, columns, beams, doors, windows, spaces)
+    """
+    walls = manifest.get("walls", [])
+    spaces = manifest.get("spaces", [])
+    qa_map = manifest.get("qa_metrics", {})
+
+    recalls = [float(v.get("wall_cloud_recall_10cm", 0.0)) for v in qa_map.values()]
+    supports = [float(v.get("mean_surface_support", 0.0)) for v in qa_map.values() if v.get("walls", 0) > 0]
+    residuals = [
+        float(w["residuals"]["mean_abs_error_m"]) * 1000.0
+        for w in walls
+        if isinstance(w.get("residuals"), dict) and w["residuals"].get("count", 0) > 0
+    ]
+    thks = [float(w.get("thickness", 0.0)) for w in walls if w.get("thickness")]
+    over_thick = sum(1 for t in thks if t > 0.38)
+
+    space_ratios = []
+    for sp in spaces:
+        poly_a = _polygon_area_2d(sp.get("polygon"))
+        cell_a = float(sp.get("area_m2", 0.0))
+        if poly_a > 0.0 and cell_a > 0.0:
+            space_ratios.append(poly_a / cell_a)
+
+    return {
+        "project": manifest.get("project", "Unknown"),
+        "dominant_orientation_deg": manifest.get("dominant_orientation_deg", 0.0),
+        "counts": {
+            "levels": len(manifest.get("levels", [])),
+            "slabs": len(manifest.get("slabs", [])),
+            "ceilings": len(manifest.get("ceilings", [])),
+            "walls": len(walls),
+            "columns": len(manifest.get("columns", [])),
+            "beams": len(manifest.get("beams", [])),
+            "doors": len(manifest.get("doors", [])),
+            "windows": len(manifest.get("windows", [])),
+            "spaces": len(spaces),
+            "custom_elements": len(manifest.get("custom_elements", [])),
+        },
+        "mean_wall_recall_10cm": round(float(np.mean(recalls)), 4) if recalls else 0.0,
+        "mean_surface_support": round(float(np.mean(supports)), 4) if supports else 0.0,
+        "mean_face_residual_mm": round(float(np.mean(residuals)), 2) if residuals else 0.0,
+        "wall_thickness_median_m": round(float(np.median(thks)), 3) if thks else 0.0,
+        "wall_thickness_max_m": round(float(max(thks)), 3) if thks else 0.0,
+        "over_thick_wall_count": int(over_thick),
+        "mean_space_poly_to_area_ratio": round(float(np.mean(space_ratios)), 3) if space_ratios else 1.0,
+    }
+
+
 if __name__ == "__main__":
     gt_path = r"C:\Users\calle\.gemini\antigravity\scratch\eyesonpark_gt\all_placed_building_elements.json"
     auto_manifest = r"C:\Users\calle\.gemini\antigravity\scratch\reisource_scan2bim\data\eyesonpark_bim_manifest.json"

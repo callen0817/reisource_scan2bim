@@ -51,17 +51,39 @@ def find_e57_in_directory(search_dir, hint="2525"):
     return candidates[0]
 
 
+def _ensure_file_hydrated(path):
+    """
+    On Windows OneDrive Files On-Demand, C++ libraries (libe57) can fail with ErrorReadFailed
+    on unhydrated cloud-only placeholders (FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS = 0x400000).
+    Triggering a sequential Python read hydrates the file cleanly before libe57 opens it.
+    """
+    if os.name != "nt" or not os.path.isfile(path):
+        return
+    try:
+        import ctypes
+        attrs = ctypes.windll.kernel32.GetFileAttributesW(str(path))
+        if attrs != -1 and (attrs & 0x400000):
+            print(f"      Hydrating OneDrive cloud file before E57 read: {os.path.basename(path)}...", flush=True)
+            with open(path, "rb") as fh:
+                while fh.read(8 * 1024 * 1024):
+                    pass
+    except Exception:
+        pass
+
+
 def load_point_cloud(cloud_path, max_points=6_000_000, voxel_size=0.04):
     """
-    Loads 3D point cloud coordinates and pre-oriented surface normals (if present)
-    from .e57, .las/.laz, .ply, or .npz.
+    Loads 3D point cloud coordinates, pre-oriented surface normals (if present),
+    and terrestrial scanner station positions from .e57, .las/.laz, .ply, or .npz.
     For multi-hundred-million-point E57 scans, streams chunks via libe57 and preserves
     scanner-oriented nor:normalX/Y/Z vectors without multi-GB RAM spikes.
     """
+    _ensure_file_hydrated(cloud_path)
     ext = os.path.splitext(cloud_path)[1].lower()
     xyz = None
     normals = None
     rgb = None
+    scanner_positions = []
 
     if ext == ".npz":
         data = np.load(cloud_path)
@@ -119,6 +141,7 @@ def load_point_cloud(cloud_path, max_points=6_000_000, voxel_size=0.04):
                     pts = np.vstack(scan_pts)
                     if header.has_pose():
                         pts = e57.to_global(pts, header.rotation, header.translation)
+                        scanner_positions.append([float(v) for v in header.translation])
                     chunks.append(pts)
                     if has_normals and scan_nors:
                         nors = np.vstack(scan_nors)
@@ -128,6 +151,8 @@ def load_point_cloud(cloud_path, max_points=6_000_000, voxel_size=0.04):
                 else:
                     raw = e57.read_scan(idx, intensity=False, colors=False, ignore_missing_fields=True)
                     pts = np.column_stack([raw["cartesianX"], raw["cartesianY"], raw["cartesianZ"]])
+                    if header.has_pose():
+                        scanner_positions.append([float(v) for v in header.translation])
                     chunks.append(pts)
             xyz = np.vstack(chunks)
             if norm_chunks and len(norm_chunks) == len(chunks):
@@ -175,7 +200,7 @@ def load_point_cloud(cloud_path, max_points=6_000_000, voxel_size=0.04):
         if normals is not None:
             normals = normals[idx]
 
-    return {"xyz": xyz, "normals": normals, "rgb": rgb}
+    return {"xyz": xyz, "normals": normals, "rgb": rgb, "scanner_positions": scanner_positions}
 
 
 def ingest_navvis_bundle(bundle_path, out_index_json):
