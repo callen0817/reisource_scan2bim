@@ -98,12 +98,13 @@ def render_level_qa_overlays(cloud_data, manifest, out_dir, project_slug="projec
             bw = max(2, int(round(b["width"] * scale)))
             cv2.line(canvas, p1, p2, color=(180, 60, 180), thickness=bw, lineType=cv2.LINE_AA)
 
-        # 4. Draw BIM Walls (bold blue)
+        # 4. Draw BIM Walls (bold blue for full-height, teal for half-height parapets/LowDividers)
         for w in st_walls:
             p1 = w.get("start", w.get("p1"))
             p2 = w.get("end", w.get("p2"))
             thk_px = max(2, int(round(float(w.get("thickness", 0.15)) * scale)))
-            cv2.line(canvas, to_px(p1[0], p1[1]), to_px(p2[0], p2[1]), color=(210, 80, 20), thickness=thk_px, lineType=cv2.LINE_AA)
+            w_col = (150, 150, 20) if w.get("type") == "LowDivider" else (210, 80, 20)
+            cv2.line(canvas, to_px(p1[0], p1[1]), to_px(p2[0], p2[1]), color=w_col, thickness=thk_px, lineType=cv2.LINE_AA)
 
         # 5. Draw Doors (orange) & Windows (cyan)
         for d in st_doors:
@@ -137,7 +138,7 @@ def render_level_qa_overlays(cloud_data, manifest, out_dir, project_slug="projec
             f"Recall@10cm:{qm['wall_cloud_recall_10cm']*100:.1f}%"
         )
         cv2.putText(canvas, title, (20, 34), cv2.FONT_HERSHEY_SIMPLEX, 0.62, (20, 20, 20), 2, cv2.LINE_AA)
-        legend = "Gray=E57 Cloud | Blue=Walls | Red=Columns | Purple=Beams | Green=Slab | Orange=Doors | Cyan=Windows"
+        legend = "Gray=E57 Cloud | Blue=Walls | Teal=Parapet/LowWall | Red=Columns | Purple=Beams | Green=Slab | Orange=Doors | Cyan=Windows"
         cv2.putText(canvas, legend, (20, img_size - 20), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (60, 60, 60), 1, cv2.LINE_AA)
 
         safe_lvl = lvl_name.replace(" ", "_").replace("/", "_")

@@ -611,12 +611,31 @@ def extract_planar_walls(
                 rz = p_z[rmask]
                 if len(ru) < 22:
                     continue
-                z_span = float(np.percentile(rz, 97) - np.percentile(rz, 3))
-                if z_span < min(1.15, 0.45 * story_h):
-                    continue
-                support = _compute_surface_support(ru, rz, u0, u1, floor_z, ceiling_z)
-                if support < 0.25:
-                    continue
+                z_lo_r = float(np.percentile(rz, 3))
+                z_hi_r = float(np.percentile(rz, 97))
+                z_span = z_hi_r - z_lo_r
+                full_min_span = min(1.15, 0.45 * story_h)
+                is_low_wall = False
+                if z_span >= full_min_span:
+                    support = _compute_surface_support(ru, rz, u0, u1, floor_z, ceiling_z)
+                    if support < 0.25:
+                        continue
+                    meas_h = round(story_h, 3)
+                else:
+                    # Half-height architectural parapet / pony wall / knee divider (LowDivider)
+                    top_off = z_hi_r - floor_z
+                    if not (
+                        z_span >= 0.55
+                        and (z_lo_r - floor_z) <= 0.42
+                        and 0.75 <= top_off <= 1.55
+                        and (u1 - u0) >= 1.25
+                    ):
+                        continue
+                    support = _compute_surface_support(ru, rz, u0, u1, floor_z, z_hi_r)
+                    if support < 0.45:
+                        continue
+                    is_low_wall = True
+                    meas_h = round(top_off, 3)
 
                 faces.append({
                     "ang_deg": ang_deg,
@@ -627,6 +646,8 @@ def extract_planar_walls(
                     "u1": u1,
                     "support": support,
                     "count": len(ru),
+                    "is_low_wall": is_low_wall,
+                    "measured_height": meas_h,
                     "used": False,
                 })
 
@@ -640,7 +661,7 @@ def extract_planar_walls(
         best_score = -1.0
         for j in range(i + 1, len(faces)):
             f2 = faces[j]
-            if f2["used"]:
+            if f2["used"] or f2.get("is_low_wall", False) != f1.get("is_low_wall", False):
                 continue
             # Opposite normals: n1 . n2 < -0.95
             if float(np.dot(f1["n"], f2["n"])) > -0.95:
@@ -684,6 +705,7 @@ def extract_planar_walls(
             u1 = max(f1["u1"], -f2["u0"])
             p_start_bac = f1["n"] * d_mid + f1["t"] * u0
             p_end_bac = f1["n"] * d_mid + f1["t"] * u1
+            is_low = f1.get("is_low_wall", False)
             walls_bac.append({
                 "p_start": p_start_bac,
                 "p_end": p_end_bac,
@@ -691,11 +713,14 @@ def extract_planar_walls(
                 "support": round(0.5 * (f1["support"] + f2["support"]), 3),
                 "double_sided": True,
                 "is_ortho": f1["ang_deg"] in (0.0, 90.0, 180.0, 270.0),
-                "wall_type": "Exterior" if thk >= 0.17 else "Interior",
+                "is_low_wall": is_low,
+                "measured_height": round(0.5 * (f1["measured_height"] + f2["measured_height"]), 3) if is_low else round(story_h, 3),
+                "wall_type": "LowDivider" if is_low else ("Exterior" if thk >= 0.17 else "Interior"),
             })
         elif (f1["u1"] - f1["u0"]) >= 0.55 and f1["support"] >= 0.30:
             # Single-sided perimeter/return wall: offset behind the face by half thickness
             f1["used"] = True
+            is_low = f1.get("is_low_wall", False)
             thk = 0.152
             d_mid = f1["d"] - 0.5 * thk
             p_start_bac = f1["n"] * d_mid + f1["t"] * f1["u0"]
@@ -707,7 +732,9 @@ def extract_planar_walls(
                 "support": round(f1["support"], 3),
                 "double_sided": False,
                 "is_ortho": f1["ang_deg"] in (0.0, 90.0, 180.0, 270.0),
-                "wall_type": "Exterior" if (f1["u1"] - f1["u0"]) >= 2.0 else "Interior",
+                "is_low_wall": is_low,
+                "measured_height": f1["measured_height"] if is_low else round(story_h, 3),
+                "wall_type": "LowDivider" if is_low else ("Exterior" if (f1["u1"] - f1["u0"]) >= 2.0 else "Interior"),
             })
 
     # 4. Deduplicate overlapping collinear walls in BAC
@@ -818,7 +845,7 @@ def extract_planar_walls(
             p_start=pts_w[0],
             p_end=pts_w[1],
             base_z=floor_z,
-            height=round(story_h, 3),
+            height=wb.get("measured_height", round(story_h, 3)),
             raw_thickness=wb["thickness"],
             wall_type=wb["wall_type"],
             exact_as_built=exact_as_built,
@@ -828,7 +855,8 @@ def extract_planar_walls(
         wall.surface_support = wb["support"]
         wall.double_sided = wb["double_sided"]
 
-        _detect_wall_openings_2d(wall, story_xyz, floor_z, ceiling_z)
+        if wall.wall_type != "LowDivider":
+            _detect_wall_openings_2d(wall, story_xyz, floor_z, ceiling_z)
         walls.append(wall)
 
     return walls
@@ -868,13 +896,13 @@ def merge_collinear_walls_and_extract_doors(
 
         for i in range(len(merged_list)):
             w1 = merged_list[i]
-            if w1.length < 0.30:
+            if w1.length < 0.30 or w1.wall_type == "LowDivider":
                 continue
             d1 = w1.direction
             n1 = w1.normal
             for j in range(i + 1, len(merged_list)):
                 w2 = merged_list[j]
-                if w2.length < 0.30:
+                if w2.length < 0.30 or w2.wall_type == "LowDivider":
                     continue
                 d2 = w2.direction
                 if abs(float(np.dot(d1, d2))) < cos_tol:
@@ -1020,7 +1048,7 @@ def bridge_corner_doorways(
     mid_xy = story_xyz[mid_mask, :2]
 
     for i, w1 in enumerate(walls):
-        if w1.length < 0.40:
+        if w1.length < 0.40 or w1.wall_type == "LowDivider":
             continue
         d1 = w1.direction
         n1 = w1.normal
@@ -1033,7 +1061,7 @@ def bridge_corner_doorways(
             best_inter = None
             best_gap = max_door_gap + 1.0
             for j, w2 in enumerate(walls):
-                if i == j or w2.length < 0.35:
+                if i == j or w2.length < 0.35 or w2.wall_type == "LowDivider":
                     continue
                 d2 = w2.direction
                 # Require nearly perpendicular host corner wall
@@ -1970,7 +1998,8 @@ class SpatialBIMExtractor:
             )
             # Re-run 2D opening detection on merged walls so newly continuous walls get window/door checks
             for w in walls:
-                _detect_wall_openings_2d(w, st_xyz, floor_z, ceiling_z)
+                if w.wall_type != "LowDivider":
+                    _detect_wall_openings_2d(w, st_xyz, floor_z, ceiling_z)
             walls = extend_wall_endpoints_for_closure(walls, max_extension=0.65)
             joins = mitre_wall_network(walls)
 
@@ -2040,13 +2069,14 @@ class SpatialBIMExtractor:
             )
             custom_elements.extend(st_custom)
 
-            # 6. Enclosed Room Segmentation
-            if walls:
-                wx_min = min(min(w.start[0], w.end[0]) for w in walls)
-                wx_max = max(max(w.start[0], w.end[0]) for w in walls)
-                wy_min = min(min(w.start[1], w.end[1]) for w in walls)
-                wy_max = max(max(w.start[1], w.end[1]) for w in walls)
-                spaces.extend(_segment_spaces(walls, wx_min, wx_max, wy_min, wy_max, floor_z, ceiling_z, level_id=lvl_id, level_name=lvl_name, dominant_angle=dominant_angle))
+            # 6. Enclosed Room Segmentation (full-height walls only, excluding half-height parapets)
+            full_walls = [w for w in walls if w.wall_type != "LowDivider"]
+            if full_walls:
+                wx_min = min(min(w.start[0], w.end[0]) for w in full_walls)
+                wx_max = max(max(w.start[0], w.end[0]) for w in full_walls)
+                wy_min = min(min(w.start[1], w.end[1]) for w in full_walls)
+                wy_max = max(max(w.start[1], w.end[1]) for w in full_walls)
+                spaces.extend(_segment_spaces(full_walls, wx_min, wx_max, wy_min, wy_max, floor_z, ceiling_z, level_id=lvl_id, level_name=lvl_name, dominant_angle=dominant_angle))
 
             # 7. Per-story QA recall
             recall = _compute_story_wall_recall(st_xyz, st_nor, walls, st_cols, floor_z, ceiling_z)

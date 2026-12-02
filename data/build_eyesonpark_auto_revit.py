@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 reisource_scan2bim — Native Autodesk Revit 2024–2027 Automation Generator
-Generated: 2026-12-02T04:07:00.810134
+Generated: 2026-12-02T05:08:11.543880
 Project: EyesOnPark_Auto Scan-to-BIM Model
 """
 
@@ -683,12 +683,12 @@ MANIFEST_DATA = json.loads(r'''{
           -6.444403273615043
         ],
         [
-          0.781991554919089,
-          -0.5264830498318153
+          0.7816525570554462,
+          -0.5262998988071521
         ],
         [
-          0.6951738905182182,
-          -0.6523433896542066
+          0.6948305801975447,
+          -0.6521579087301289
         ],
         [
           11.797067083726313,
@@ -785,54 +785,64 @@ MANIFEST_DATA = json.loads(r'''{
       "name": "Interior Wall 05",
       "type": "Interior",
       "thickness": 0.122,
-      "length": 9.72,
+      "length": 9.666,
       "base_z": -0.031,
       "height": 3.912,
       "p1": [
-        9.141,
-        -4.702
+        9.093,
+        -4.676
       ],
       "p2": [
         0.589,
         -0.081
       ],
       "start": [
-        9.141,
-        -4.702
+        9.093,
+        -4.676
       ],
       "end": [
         0.589,
         -0.081
       ],
       "base_elevation": -0.031,
-      "openings": [],
+      "openings": [
+        {
+          "id": "WIN_W_Level_00_05_1",
+          "name": "Detected Window W_Level_00_05_1",
+          "type": "Window",
+          "offset": 1.5,
+          "width": 0.6,
+          "height": 1.243,
+          "sill_z": 0.782
+        }
+      ],
       "mitred_polygon": [
         [
-          9.170387404327125,
-          -4.648055173794139
+          9.122325116616018,
+          -4.622041816586779
         ],
         [
-          0.4672624441862517,
-          0.053998806999635
+          0.4768145539321241,
+          0.04888472341367811
         ],
         [
-          0.5277123359169895,
-          -0.11732760616312414
+          0.5372011898234228,
+          -0.1224075143956298
         ],
         [
-          9.112396641048813,
-          -4.755391427568895
+          9.064334353337706,
+          -4.729378070361535
         ]
       ],
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
-      "surface_support": 0.508,
+      "surface_support": 0.501,
       "double_sided": true,
       "residuals": {
-        "count": 19395,
-        "mean_abs_error_m": 0.0334,
-        "rmse_m": 0.0495,
-        "estimated_thickness_m": 0.1467
+        "count": 19192,
+        "mean_abs_error_m": 0.0333,
+        "rmse_m": 0.0494,
+        "estimated_thickness_m": 0.1462
       }
     },
     {
@@ -1122,7 +1132,7 @@ MANIFEST_DATA = json.loads(r'''{
         ],
         [
           8.235539038672501,
-          -1.7347500981879431
+          -1.7347500981879433
         ],
         [
           10.184986797981463,
@@ -1182,8 +1192,8 @@ MANIFEST_DATA = json.loads(r'''{
           -3.6163182020604596
         ],
         [
-          10.4711906867736,
-          -1.8353925285348924
+          10.471190686773598,
+          -1.8353925285348922
         ],
         [
           10.304842138578412,
@@ -1265,71 +1275,6 @@ MANIFEST_DATA = json.loads(r'''{
       "name": "Exterior Wall 14",
       "type": "Exterior",
       "thickness": 0.152,
-      "length": 2.987,
-      "base_z": -0.031,
-      "height": 3.912,
-      "p1": [
-        10.818,
-        -5.557
-      ],
-      "p2": [
-        8.19,
-        -4.137
-      ],
-      "start": [
-        10.818,
-        -5.557
-      ],
-      "end": [
-        8.19,
-        -4.137
-      ],
-      "base_elevation": -0.031,
-      "openings": [
-        {
-          "id": "WIN_W_Level_00_14_1",
-          "name": "Detected Window W_Level_00_14_1",
-          "type": "Window",
-          "offset": 0.45,
-          "width": 0.9,
-          "height": 1.567,
-          "sill_z": 0.837
-        }
-      ],
-      "mitred_polygon": [
-        [
-          10.853875396946748,
-          -5.489744236482232
-        ],
-        [
-          8.225772855126758,
-          -4.069854245784121
-        ],
-        [
-          8.153522068091485,
-          -4.203584660323163
-        ],
-        [
-          10.781624609911475,
-          -5.623474651021273
-        ]
-      ],
-      "level_id": "Level_00",
-      "level_name": "00_Ground_Floor",
-      "surface_support": 0.31,
-      "double_sided": false,
-      "residuals": {
-        "count": 6515,
-        "mean_abs_error_m": 0.0396,
-        "rmse_m": 0.0529,
-        "estimated_thickness_m": 0.1486
-      }
-    },
-    {
-      "id": "W_Level_00_15",
-      "name": "Exterior Wall 15",
-      "type": "Exterior",
-      "thickness": 0.152,
       "length": 2.492,
       "base_z": -0.031,
       "height": 3.912,
@@ -1352,8 +1297,8 @@ MANIFEST_DATA = json.loads(r'''{
       "base_elevation": -0.031,
       "openings": [
         {
-          "id": "OP_W_Level_00_15_1",
-          "name": "Detected Door W_Level_00_15_1",
+          "id": "OP_W_Level_00_14_1",
+          "name": "Detected Door W_Level_00_14_1",
           "type": "Door",
           "offset": 0.65,
           "width": 0.7,
@@ -1363,20 +1308,20 @@ MANIFEST_DATA = json.loads(r'''{
       ],
       "mitred_polygon": [
         [
-          10.474186262595419,
-          -3.919954392943634
+          10.474187554819242,
+          -3.919955091095872
         ],
         [
-          9.26003559962872,
-          -6.1672499330201855
+          9.260033132608628,
+          -6.167257589231537
         ],
         [
-          9.393766014167761,
-          -6.239500720055458
+          9.39376354714767,
+          -6.2395083762668095
         ],
         [
-          10.548975245605684,
-          -4.101301044471283
+          10.548976537829507,
+          -4.101301742623521
         ]
       ],
       "level_id": "Level_00",
@@ -1391,8 +1336,8 @@ MANIFEST_DATA = json.loads(r'''{
       }
     },
     {
-      "id": "W_Level_00_16",
-      "name": "Interior Wall 16",
+      "id": "W_Level_00_15",
+      "name": "Interior Wall 15",
       "type": "Interior",
       "thickness": 0.121,
       "length": 2.424,
@@ -1419,7 +1364,7 @@ MANIFEST_DATA = json.loads(r'''{
       "mitred_polygon": [
         [
           9.948733946586911,
-          -2.802418069859068
+          -2.8024180698590677
         ],
         [
           11.166603159305895,
@@ -1431,7 +1376,7 @@ MANIFEST_DATA = json.loads(r'''{
         ],
         [
           9.90169426382497,
-          -2.6349269708548047
+          -2.634926970854804
         ]
       ],
       "level_id": "Level_00",
@@ -1446,8 +1391,8 @@ MANIFEST_DATA = json.loads(r'''{
       }
     },
     {
-      "id": "W_Level_00_17",
-      "name": "Interior Wall 17",
+      "id": "W_Level_00_16",
+      "name": "Interior Wall 16",
       "type": "Interior",
       "thickness": 0.124,
       "length": 2.601,
@@ -1477,12 +1422,12 @@ MANIFEST_DATA = json.loads(r'''{
           -5.156385342242251
         ],
         [
-          10.474186262595419,
-          -3.9199543929436342
+          10.474187554819242,
+          -3.9199550910958725
         ],
         [
-          10.548975245605684,
-          -4.101301044471283
+          10.548976537829507,
+          -4.101301742623521
         ],
         [
           12.83750980949746,
@@ -1498,6 +1443,61 @@ MANIFEST_DATA = json.loads(r'''{
         "mean_abs_error_m": 0.0317,
         "rmse_m": 0.0541,
         "estimated_thickness_m": 0.1295
+      }
+    },
+    {
+      "id": "W_Level_00_17",
+      "name": "LowDivider Wall 17",
+      "type": "LowDivider",
+      "thickness": 0.152,
+      "length": 2.991,
+      "base_z": -0.031,
+      "height": 0.958,
+      "p1": [
+        7.284,
+        1.463
+      ],
+      "p2": [
+        5.863,
+        -1.169
+      ],
+      "start": [
+        7.284,
+        1.463
+      ],
+      "end": [
+        5.863,
+        -1.169
+      ],
+      "base_elevation": -0.031,
+      "openings": [],
+      "mitred_polygon": [
+        [
+          7.181459708202238,
+          1.432055802409274
+        ],
+        [
+          5.79569589040035,
+          -1.1328819292361916
+        ],
+        [
+          5.929426304939391,
+          -1.2051327162714636
+        ],
+        [
+          7.387440909776551,
+          1.4935354299130428
+        ]
+      ],
+      "level_id": "Level_00",
+      "level_name": "00_Ground_Floor",
+      "surface_support": 0.783,
+      "double_sided": false,
+      "residuals": {
+        "count": 1235,
+        "mean_abs_error_m": 0.0341,
+        "rmse_m": 0.0487,
+        "estimated_thickness_m": 0.1966
       }
     },
     {
@@ -1539,7 +1539,7 @@ MANIFEST_DATA = json.loads(r'''{
       "mitred_polygon": [
         [
           9.90169426382497,
-          -2.6349269708548047
+          -2.634926970854804
         ],
         [
           8.206219802043567,
@@ -1551,7 +1551,7 @@ MANIFEST_DATA = json.loads(r'''{
         ],
         [
           9.948733946586911,
-          -2.802418069859068
+          -2.8024180698590677
         ]
       ],
       "level_id": "Level_00",
@@ -1559,15 +1559,125 @@ MANIFEST_DATA = json.loads(r'''{
       "surface_support": 0.442,
       "double_sided": true,
       "residuals": {
-        "count": 4775,
+        "count": 4774,
         "mean_abs_error_m": 0.0335,
-        "rmse_m": 0.0517,
+        "rmse_m": 0.0516,
         "estimated_thickness_m": 0.1338
       }
     },
     {
       "id": "W_Level_00_19",
-      "name": "Interior Wall 19",
+      "name": "LowDivider Wall 19",
+      "type": "LowDivider",
+      "thickness": 0.152,
+      "length": 1.927,
+      "base_z": -0.031,
+      "height": 1.001,
+      "p1": [
+        4.411,
+        -3.785
+      ],
+      "p2": [
+        3.495,
+        -5.48
+      ],
+      "start": [
+        4.411,
+        -3.785
+      ],
+      "end": [
+        3.495,
+        -5.48
+      ],
+      "base_elevation": -0.031,
+      "openings": [],
+      "mitred_polygon": [
+        [
+          4.3441643534036505,
+          -3.749149660572291
+        ],
+        [
+          3.4283323925705225,
+          -5.444281198869944
+        ],
+        [
+          3.5620628071095637,
+          -5.516531985905217
+        ],
+        [
+          4.477894767942692,
+          -3.821400447607563
+        ]
+      ],
+      "level_id": "Level_00",
+      "level_name": "00_Ground_Floor",
+      "surface_support": 0.733,
+      "double_sided": false,
+      "residuals": {
+        "count": 370,
+        "mean_abs_error_m": 0.0076,
+        "rmse_m": 0.0104,
+        "estimated_thickness_m": 0.152
+      }
+    },
+    {
+      "id": "W_Level_00_20",
+      "name": "LowDivider Wall 20",
+      "type": "LowDivider",
+      "thickness": 0.152,
+      "length": 1.745,
+      "base_z": -0.031,
+      "height": 1.008,
+      "p1": [
+        8.565,
+        3.867
+      ],
+      "p2": [
+        7.736,
+        2.331
+      ],
+      "start": [
+        8.565,
+        3.867
+      ],
+      "end": [
+        7.736,
+        2.331
+      ],
+      "base_elevation": -0.031,
+      "openings": [],
+      "mitred_polygon": [
+        [
+          8.498281339286633,
+          3.902786561768988
+        ],
+        [
+          7.668719018569606,
+          2.3673332111875176
+        ],
+        [
+          7.802449433108647,
+          2.2950824241522456
+        ],
+        [
+          8.632011753825674,
+          3.830535774733716
+        ]
+      ],
+      "level_id": "Level_00",
+      "level_name": "00_Ground_Floor",
+      "surface_support": 0.775,
+      "double_sided": false,
+      "residuals": {
+        "count": 484,
+        "mean_abs_error_m": 0.0149,
+        "rmse_m": 0.0204,
+        "estimated_thickness_m": 0.152
+      }
+    },
+    {
+      "id": "W_Level_00_21",
+      "name": "Interior Wall 21",
       "type": "Interior",
       "thickness": 0.124,
       "length": 1.786,
@@ -1592,8 +1702,8 @@ MANIFEST_DATA = json.loads(r'''{
       "base_elevation": -0.031,
       "openings": [
         {
-          "id": "OP_W_Level_00_19_1",
-          "name": "Detected Door W_Level_00_19_1",
+          "id": "OP_W_Level_00_21_1",
+          "name": "Detected Door W_Level_00_21_1",
           "type": "Door",
           "offset": 1.1,
           "width": 0.8,
@@ -1631,8 +1741,8 @@ MANIFEST_DATA = json.loads(r'''{
       }
     },
     {
-      "id": "W_Level_00_20",
-      "name": "Interior Wall 20",
+      "id": "W_Level_00_22",
+      "name": "Interior Wall 22",
       "type": "Interior",
       "thickness": 0.152,
       "length": 1.499,
@@ -1686,8 +1796,8 @@ MANIFEST_DATA = json.loads(r'''{
       }
     },
     {
-      "id": "W_Level_00_21",
-      "name": "Interior Wall 21",
+      "id": "W_Level_00_23",
+      "name": "Interior Wall 23",
       "type": "Interior",
       "thickness": 0.152,
       "length": 10.03,
@@ -1712,8 +1822,8 @@ MANIFEST_DATA = json.loads(r'''{
       "base_elevation": -0.031,
       "openings": [
         {
-          "id": "OP_W_Level_00_21_M1",
-          "name": "Merged Door W_Level_00_21_1",
+          "id": "OP_W_Level_00_23_M1",
+          "name": "Merged Door W_Level_00_23_1",
           "type": "Door",
           "offset": 7.554,
           "width": 1.773,
@@ -1721,8 +1831,8 @@ MANIFEST_DATA = json.loads(r'''{
           "sill_z": -0.031
         },
         {
-          "id": "OP_W_Level_00_21_M2",
-          "name": "Merged Door W_Level_00_21_2",
+          "id": "OP_W_Level_00_23_M2",
+          "name": "Merged Door W_Level_00_23_2",
           "type": "Door",
           "offset": 4.998,
           "width": 1.845,
@@ -1730,8 +1840,8 @@ MANIFEST_DATA = json.loads(r'''{
           "sill_z": -0.031
         },
         {
-          "id": "OP_W_Level_00_21_M3",
-          "name": "Merged Door W_Level_00_21_3",
+          "id": "OP_W_Level_00_23_M3",
+          "name": "Merged Door W_Level_00_23_3",
           "type": "Door",
           "offset": 2.482,
           "width": 1.85,
@@ -1769,8 +1879,8 @@ MANIFEST_DATA = json.loads(r'''{
       }
     },
     {
-      "id": "W_Level_00_23",
-      "name": "Interior Wall 23",
+      "id": "W_Level_00_25",
+      "name": "Interior Wall 25",
       "type": "Interior",
       "thickness": 0.152,
       "length": 1.635,
@@ -1824,24 +1934,24 @@ MANIFEST_DATA = json.loads(r'''{
       }
     },
     {
-      "id": "W_Level_00_24",
-      "name": "Interior Wall 24",
+      "id": "W_Level_00_26",
+      "name": "Interior Wall 26",
       "type": "Interior",
       "thickness": 0.152,
-      "length": 1.432,
+      "length": 1.43,
       "base_z": -0.031,
       "height": 3.912,
       "p1": [
-        10.096,
-        -2.403
+        10.094,
+        -2.406
       ],
       "p2": [
         8.849,
         -3.108
       ],
       "start": [
-        10.096,
-        -2.403
+        10.094,
+        -2.406
       ],
       "end": [
         8.849,
@@ -1851,20 +1961,20 @@ MANIFEST_DATA = json.loads(r'''{
       "openings": [],
       "mitred_polygon": [
         [
-          10.064413276597003,
-          -2.333747123211563
+          10.063059558203415,
+          -2.336252747432034
         ],
         [
-          9.092008815157554,
-          -2.883686373787463
+          9.092007557617183,
+          -2.883503229348022
         ],
         [
-          9.152997760002407,
-          -3.023818588015908
+          9.152898695297118,
+          -3.0236633473022767
         ],
         [
-          10.126600253227952,
-          -2.4732017956055783
+          10.125265832795819,
+          -2.4756717008464912
         ]
       ],
       "level_id": "Level_00",
@@ -1872,15 +1982,15 @@ MANIFEST_DATA = json.loads(r'''{
       "surface_support": 0.429,
       "double_sided": false,
       "residuals": {
-        "count": 3901,
-        "mean_abs_error_m": 0.0464,
-        "rmse_m": 0.0593,
-        "estimated_thickness_m": 0.1513
+        "count": 3921,
+        "mean_abs_error_m": 0.0466,
+        "rmse_m": 0.0598,
+        "estimated_thickness_m": 0.1519
       }
     },
     {
-      "id": "W_Level_00_25",
-      "name": "Interior Wall 25",
+      "id": "W_Level_00_27",
+      "name": "Interior Wall 27",
       "type": "Interior",
       "thickness": 0.152,
       "length": 1.227,
@@ -1934,8 +2044,8 @@ MANIFEST_DATA = json.loads(r'''{
       }
     },
     {
-      "id": "W_Level_00_26",
-      "name": "Interior Wall 26",
+      "id": "W_Level_00_28",
+      "name": "Interior Wall 28",
       "type": "Interior",
       "thickness": 0.152,
       "length": 1.3,
@@ -1989,8 +2099,8 @@ MANIFEST_DATA = json.loads(r'''{
       }
     },
     {
-      "id": "W_Level_00_27",
-      "name": "Interior Wall 27",
+      "id": "W_Level_00_29",
+      "name": "Interior Wall 29",
       "type": "Interior",
       "thickness": 0.152,
       "length": 1.288,
@@ -2044,8 +2154,8 @@ MANIFEST_DATA = json.loads(r'''{
       }
     },
     {
-      "id": "W_Level_00_28",
-      "name": "Interior Wall 28",
+      "id": "W_Level_00_30",
+      "name": "Interior Wall 30",
       "type": "Interior",
       "thickness": 0.152,
       "length": 1.063,
@@ -2071,20 +2181,20 @@ MANIFEST_DATA = json.loads(r'''{
       "openings": [],
       "mitred_polygon": [
         [
-          9.906453202544363,
-          -2.6261185568039025
+          9.906679628867916,
+          -2.625699459831343
         ],
         [
-          9.092008815157554,
-          -2.883686373787463
+          9.092007557617183,
+          -2.883503229348022
         ],
         [
-          8.45252839088224,
-          -3.245341836333717
+          8.44684195897557,
+          -3.2470956884120987
         ],
         [
-          9.968445567573706,
-          -2.7659334396706985
+          9.968674111489022,
+          -2.765510423205554
         ]
       ],
       "level_id": "Level_00",
@@ -2092,15 +2202,15 @@ MANIFEST_DATA = json.loads(r'''{
       "surface_support": 0.3,
       "double_sided": false,
       "residuals": {
-        "count": 2749,
-        "mean_abs_error_m": 0.0418,
-        "rmse_m": 0.0533,
-        "estimated_thickness_m": 0.1691
+        "count": 2748,
+        "mean_abs_error_m": 0.0417,
+        "rmse_m": 0.0532,
+        "estimated_thickness_m": 0.1689
       }
     },
     {
-      "id": "W_Level_00_29",
-      "name": "Interior Wall 29",
+      "id": "W_Level_00_31",
+      "name": "Interior Wall 31",
       "type": "Interior",
       "thickness": 0.152,
       "length": 1.023,
@@ -2126,20 +2236,20 @@ MANIFEST_DATA = json.loads(r'''{
       "openings": [],
       "mitred_polygon": [
         [
-          9.884543720455781,
-          -4.113453821596937
+          9.884848211121161,
+          -4.11345120641577
         ],
         [
-          10.367779136039124,
-          -4.116905453661278
+          10.367794757062214,
+          -4.116879630354796
         ],
         [
-          10.621688204712582,
-          -3.9667151864794734
+          10.62170978341876,
+          -3.966678335979215
         ],
         [
-          9.26024638450035,
-          -3.956990741439148
+          9.260698179541093,
+          -3.957016552903545
         ]
       ],
       "level_id": "Level_00",
@@ -2154,8 +2264,8 @@ MANIFEST_DATA = json.loads(r'''{
       }
     },
     {
-      "id": "W_Level_00_30",
-      "name": "Interior Wall 30",
+      "id": "W_Level_00_32",
+      "name": "Interior Wall 32",
       "type": "Interior",
       "thickness": 0.152,
       "length": 1.534,
@@ -2181,20 +2291,20 @@ MANIFEST_DATA = json.loads(r'''{
       "openings": [],
       "mitred_polygon": [
         [
-          0.7819915549190867,
-          -0.5264830498318133
+          0.7816525570554421,
+          -0.5262998988071486
         ],
         [
-          -0.560803896012912,
-          0.6331687465366308
+          -0.5607892421065026,
+          0.6331958697426073
         ],
         [
-          -0.7525910642263524,
-          0.5979611368643619
+          -0.7525726211116428,
+          0.5979952735911239
         ],
         [
-          0.6951738905182179,
-          -0.6523433896542064
+          0.6948305801975452,
+          -0.6521579087301294
         ]
       ],
       "level_id": "Level_00",
@@ -2209,8 +2319,8 @@ MANIFEST_DATA = json.loads(r'''{
       }
     },
     {
-      "id": "W_Level_00_31",
-      "name": "Interior Wall 31",
+      "id": "W_Level_00_33",
+      "name": "Interior Wall 33",
       "type": "Interior",
       "thickness": 0.152,
       "length": 1.007,
@@ -2264,8 +2374,8 @@ MANIFEST_DATA = json.loads(r'''{
       }
     },
     {
-      "id": "W_Level_00_32",
-      "name": "Interior Wall 32",
+      "id": "W_Level_00_34",
+      "name": "Interior Wall 34",
       "type": "Interior",
       "thickness": 0.152,
       "length": 1.007,
@@ -2319,8 +2429,8 @@ MANIFEST_DATA = json.loads(r'''{
       }
     },
     {
-      "id": "W_Level_00_33",
-      "name": "Interior Wall 33",
+      "id": "W_Level_00_35",
+      "name": "Interior Wall 35",
       "type": "Interior",
       "thickness": 0.152,
       "length": 0.823,
@@ -2374,8 +2484,8 @@ MANIFEST_DATA = json.loads(r'''{
       }
     },
     {
-      "id": "W_Level_00_34",
-      "name": "Interior Wall 34",
+      "id": "W_Level_00_36",
+      "name": "Interior Wall 36",
       "type": "Interior",
       "thickness": 0.152,
       "length": 0.938,
@@ -2429,8 +2539,8 @@ MANIFEST_DATA = json.loads(r'''{
       }
     },
     {
-      "id": "W_Level_00_35",
-      "name": "Interior Wall 35",
+      "id": "W_Level_00_37",
+      "name": "Interior Wall 37",
       "type": "Interior",
       "thickness": 0.152,
       "length": 0.974,
@@ -2484,8 +2594,8 @@ MANIFEST_DATA = json.loads(r'''{
       }
     },
     {
-      "id": "W_Level_00_36",
-      "name": "Interior Wall 36",
+      "id": "W_Level_00_38",
+      "name": "Interior Wall 38",
       "type": "Interior",
       "thickness": 0.152,
       "length": 0.93,
@@ -2539,8 +2649,8 @@ MANIFEST_DATA = json.loads(r'''{
       }
     },
     {
-      "id": "W_Level_00_37",
-      "name": "Interior Wall 37",
+      "id": "W_Level_00_39",
+      "name": "Interior Wall 39",
       "type": "Interior",
       "thickness": 0.152,
       "length": 0.895,
@@ -2594,8 +2704,8 @@ MANIFEST_DATA = json.loads(r'''{
       }
     },
     {
-      "id": "W_Level_00_38",
-      "name": "Interior Wall 38",
+      "id": "W_Level_00_40",
+      "name": "Interior Wall 40",
       "type": "Interior",
       "thickness": 0.152,
       "length": 0.596,
@@ -2649,8 +2759,8 @@ MANIFEST_DATA = json.loads(r'''{
       }
     },
     {
-      "id": "W_Level_00_39",
-      "name": "Interior Wall 39",
+      "id": "W_Level_00_41",
+      "name": "Interior Wall 41",
       "type": "Interior",
       "thickness": 0.152,
       "length": 0.661,
@@ -2704,8 +2814,8 @@ MANIFEST_DATA = json.loads(r'''{
       }
     },
     {
-      "id": "W_Level_00_40",
-      "name": "Interior Wall 40",
+      "id": "W_Level_00_42",
+      "name": "Interior Wall 42",
       "type": "Interior",
       "thickness": 0.152,
       "length": 0.585,
@@ -2759,138 +2869,73 @@ MANIFEST_DATA = json.loads(r'''{
       }
     },
     {
-      "id": "W_Level_00_42",
-      "name": "Interior Wall 42",
-      "type": "Interior",
-      "thickness": 0.152,
-      "length": 1.771,
-      "base_z": -0.031,
-      "height": 3.912,
-      "p1": [
-        10.74,
-        -2.052
-      ],
-      "p2": [
-        11.582,
-        -0.494
-      ],
-      "start": [
-        10.74,
-        -2.052
-      ],
-      "end": [
-        11.582,
-        -0.494
-      ],
-      "base_elevation": -0.031,
-      "openings": [
-        {
-          "id": "OP_W_Level_00_42_C1",
-          "name": "Corner Door W_Level_00_42_1",
-          "type": "Door",
-          "offset": 0.484,
-          "width": 0.909,
-          "height": 2.156,
-          "sill_z": -0.031
-        }
-      ],
-      "mitred_polygon": [
-        [
-          10.837149478038942,
-          -2.0331097851704705
-        ],
-        [
-          11.685146521175083,
-          -0.46353524128191076
-        ],
-        [
-          11.479165319600769,
-          -0.5250148687856802
-        ],
-        [
-          10.64352696372066,
-          -2.0717144733451938
-        ]
-      ],
-      "level_id": "Level_00",
-      "level_name": "00_Ground_Floor",
-      "surface_support": 0.333,
-      "double_sided": false,
-      "residuals": {
-        "count": 2374,
-        "mean_abs_error_m": 0.0522,
-        "rmse_m": 0.0666,
-        "estimated_thickness_m": 0.1919
-      }
-    },
-    {
-      "id": "W_Level_00_43",
-      "name": "Interior Wall 43",
-      "type": "Interior",
-      "thickness": 0.152,
-      "length": 1.43,
-      "base_z": -0.031,
-      "height": 3.912,
-      "p1": [
-        0.558,
-        -0.046
-      ],
-      "p2": [
-        -0.83,
-        0.294
-      ],
-      "start": [
-        0.558,
-        -0.046
-      ],
-      "end": [
-        -0.83,
-        0.294
-      ],
-      "base_elevation": -0.031,
-      "openings": [
-        {
-          "id": "OP_W_Level_00_43_C1",
-          "name": "Corner Door W_Level_00_43_1",
-          "type": "Door",
-          "offset": 1.057,
-          "width": 0.686,
-          "height": 2.155,
-          "sill_z": -0.031
-        }
-      ],
-      "mitred_polygon": [
-        [
-          0.4672624441862523,
-          0.05399880699963486
-        ],
-        [
-          -0.71684003211611,
-          0.34435836784879736
-        ],
-        [
-          -0.9440574230421642,
-          0.24357225633605295
-        ],
-        [
-          0.5277123359169841,
-          -0.11732760616312282
-        ]
-      ],
-      "level_id": "Level_00",
-      "level_name": "00_Ground_Floor",
-      "surface_support": 0.333,
-      "double_sided": false,
-      "residuals": {
-        "count": 1775,
-        "mean_abs_error_m": 0.0707,
-        "rmse_m": 0.0841,
-        "estimated_thickness_m": 0.2593
-      }
-    },
-    {
       "id": "W_Level_00_44",
       "name": "Interior Wall 44",
+      "type": "Interior",
+      "thickness": 0.152,
+      "length": 1.431,
+      "base_z": -0.031,
+      "height": 3.912,
+      "p1": [
+        0.558,
+        -0.049
+      ],
+      "p2": [
+        -0.832,
+        0.291
+      ],
+      "start": [
+        0.558,
+        -0.049
+      ],
+      "end": [
+        -0.832,
+        0.291
+      ],
+      "base_elevation": -0.031,
+      "openings": [
+        {
+          "id": "OP_W_Level_00_44_C1",
+          "name": "Corner Door W_Level_00_44_1",
+          "type": "Door",
+          "offset": 1.057,
+          "width": 0.687,
+          "height": 2.154,
+          "sill_z": -0.031
+        }
+      ],
+      "mitred_polygon": [
+        [
+          0.47681455393212185,
+          0.04888472341367865
+        ],
+        [
+          -0.7182725404256094,
+          0.34170690981047147
+        ],
+        [
+          -0.9455075459663851,
+          0.24088819505802267
+        ],
+        [
+          0.5372011898234195,
+          -0.12240751439562898
+        ]
+      ],
+      "level_id": "Level_00",
+      "level_name": "00_Ground_Floor",
+      "surface_support": 0.319,
+      "double_sided": false,
+      "residuals": {
+        "count": 1749,
+        "mean_abs_error_m": 0.0713,
+        "rmse_m": 0.0844,
+        "estimated_thickness_m": 0.2612
+      }
+    },
+    {
+      "id": "W_Level_00_45",
+      "name": "Interior Wall 45",
       "type": "Interior",
       "thickness": 0.152,
       "length": 1.071,
@@ -2944,8 +2989,8 @@ MANIFEST_DATA = json.loads(r'''{
       }
     },
     {
-      "id": "W_Level_00_45",
-      "name": "Interior Wall 45",
+      "id": "W_Level_00_46",
+      "name": "Interior Wall 46",
       "type": "Interior",
       "thickness": 0.152,
       "length": 0.86,
@@ -2971,20 +3016,20 @@ MANIFEST_DATA = json.loads(r'''{
       "openings": [],
       "mitred_polygon": [
         [
-          9.884543720455781,
-          -4.113453821596937
+          9.260698179541093,
+          -3.957016552903545
         ],
         [
-          10.31179257940609,
-          -4.22053208161059
+          10.31182884257923,
+          -4.220468051339225
         ],
         [
-          10.538519402295872,
-          -4.120653972204705
+          10.53855443697062,
+          -4.120592215785376
         ],
         [
-          9.903835326872013,
-          -3.961587739420067
+          9.904137530474152,
+          -3.961584310748778
         ]
       ],
       "level_id": "Level_00",
@@ -2995,12 +3040,12 @@ MANIFEST_DATA = json.loads(r'''{
         "count": 2140,
         "mean_abs_error_m": 0.0463,
         "rmse_m": 0.0585,
-        "estimated_thickness_m": 0.1447
+        "estimated_thickness_m": 0.1448
       }
     },
     {
-      "id": "W_Level_00_46",
-      "name": "Interior Wall 46",
+      "id": "W_Level_00_47",
+      "name": "Interior Wall 47",
       "type": "Interior",
       "thickness": 0.152,
       "length": 0.649,
@@ -3054,8 +3099,8 @@ MANIFEST_DATA = json.loads(r'''{
       }
     },
     {
-      "id": "W_Level_00_47",
-      "name": "Interior Wall 47",
+      "id": "W_Level_00_48",
+      "name": "Interior Wall 48",
       "type": "Interior",
       "thickness": 0.152,
       "length": 0.788,
@@ -3109,8 +3154,73 @@ MANIFEST_DATA = json.loads(r'''{
       }
     },
     {
-      "id": "W_Level_00_48",
-      "name": "Interior Wall 48",
+      "id": "W_Level_00_49",
+      "name": "Interior Wall 49",
+      "type": "Interior",
+      "thickness": 0.152,
+      "length": 1.45,
+      "base_z": -0.031,
+      "height": 3.912,
+      "p1": [
+        10.74,
+        -2.052
+      ],
+      "p2": [
+        11.43,
+        -0.777
+      ],
+      "start": [
+        10.74,
+        -2.052
+      ],
+      "end": [
+        11.43,
+        -0.777
+      ],
+      "base_elevation": -0.031,
+      "openings": [
+        {
+          "id": "OP_W_Level_00_49_C1",
+          "name": "Corner Door W_Level_00_49_1",
+          "type": "Door",
+          "offset": 0.484,
+          "width": 0.909,
+          "height": 2.156,
+          "sill_z": -0.031
+        }
+      ],
+      "mitred_polygon": [
+        [
+          10.837217215265852,
+          -2.033146381691709
+        ],
+        [
+          11.532629687798151,
+          -0.745993645459748
+        ],
+        [
+          11.326648486223837,
+          -0.8074732729635172
+        ],
+        [
+          10.64359470094757,
+          -2.0717510698664316
+        ]
+      ],
+      "level_id": "Level_00",
+      "level_name": "00_Ground_Floor",
+      "surface_support": 0.37,
+      "double_sided": false,
+      "residuals": {
+        "count": 1543,
+        "mean_abs_error_m": 0.0515,
+        "rmse_m": 0.0658,
+        "estimated_thickness_m": 0.187
+      }
+    },
+    {
+      "id": "W_Level_00_50",
+      "name": "Interior Wall 50",
       "type": "Interior",
       "thickness": 0.152,
       "length": 0.593,
@@ -3164,8 +3274,8 @@ MANIFEST_DATA = json.loads(r'''{
       }
     },
     {
-      "id": "W_Level_00_50",
-      "name": "Interior Wall 50",
+      "id": "W_Level_00_52",
+      "name": "Interior Wall 52",
       "type": "Interior",
       "thickness": 0.152,
       "length": 0.567,
@@ -3191,20 +3301,20 @@ MANIFEST_DATA = json.loads(r'''{
       "openings": [],
       "mitred_polygon": [
         [
-          15.35747264197737,
-          -2.795060702644316
+          15.357472855109364,
+          -2.795060780398734
         ],
         [
-          15.201248150789377,
-          -3.339651389689789
+          15.201247982711234,
+          -3.339651381383303
         ],
         [
-          15.34735526271408,
-          -3.3815645361360076
+          15.347355065772167,
+          -3.3815646284470433
         ],
         [
-          15.503579753902073,
-          -2.8369738490905347
+          15.503579938170297,
+          -2.836974027462474
         ]
       ],
       "level_id": "Level_00",
@@ -3336,139 +3446,21 @@ MANIFEST_DATA = json.loads(r'''{
       "revit_category": "OST_Casework",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
-      "base_z": 0.141,
-      "height": 0.871,
-      "area_m2": 3.145,
+      "base_z": 0.138,
+      "height": 1.168,
+      "area_m2": 1.195,
       "polygon": [
         [
-          8.01,
-          0.798
+          1.767,
+          2.205
         ],
         [
-          7.139,
-          1.272
+          1.76,
+          2.203
         ],
         [
-          7.138,
-          1.27
-        ],
-        [
-          7.098,
-          1.205
-        ],
-        [
-          6.777,
-          0.674
-        ],
-        [
-          6.721,
-          0.575
-        ],
-        [
-          6.195,
-          -0.345
-        ],
-        [
-          5.679,
-          -1.272
-        ],
-        [
-          5.668,
-          -1.324
-        ],
-        [
-          5.669,
-          -1.326
-        ],
-        [
-          5.689,
-          -1.362
-        ],
-        [
-          5.861,
-          -1.651
-        ],
-        [
-          5.915,
-          -1.681
-        ],
-        [
-          6.142,
-          -1.805
-        ],
-        [
-          6.173,
-          -1.808
-        ],
-        [
-          6.186,
-          -1.806
-        ],
-        [
-          6.195,
-          -1.798
-        ],
-        [
-          8.016,
-          0.339
-        ],
-        [
-          8.038,
-          0.366
-        ],
-        [
-          8.061,
-          0.397
-        ],
-        [
-          8.077,
-          0.44
-        ],
-        [
-          8.103,
-          0.518
-        ],
-        [
-          8.099,
-          0.577
-        ],
-        [
-          8.097,
-          0.601
-        ],
-        [
-          8.063,
-          0.713
-        ]
-      ],
-      "point_count": 2432
-    },
-    {
-      "id": "CUST_Level_00_02",
-      "name": "AsBuilt Casework 02",
-      "category": "Casework",
-      "revit_category": "OST_Casework",
-      "level_id": "Level_00",
-      "level_name": "00_Ground_Floor",
-      "base_z": 0.135,
-      "height": 1.175,
-      "area_m2": 1.19,
-      "polygon": [
-        [
-          1.77,
-          2.208
-        ],
-        [
-          1.351,
-          2.095
-        ],
-        [
-          1.341,
-          2.081
-        ],
-        [
-          1.314,
-          2.033
+          1.34,
+          2.079
         ],
         [
           1.263,
@@ -3479,28 +3471,36 @@ MANIFEST_DATA = json.loads(r'''{
           1.152
         ],
         [
-          0.992,
-          1.118
+          0.975,
+          1.021
         ],
         [
-          0.98,
-          0.994
+          0.952,
+          0.85
         ],
         [
-          0.971,
-          0.83
+          0.964,
+          0.818
         ],
         [
-          1.033,
-          0.713
+          0.989,
+          0.781
         ],
         [
-          1.095,
-          0.65
+          1.042,
+          0.711
         ],
         [
-          1.128,
-          0.632
+          1.061,
+          0.689
+        ],
+        [
+          1.1,
+          0.657
+        ],
+        [
+          1.175,
+          0.647
         ],
         [
           1.217,
@@ -3511,12 +3511,16 @@ MANIFEST_DATA = json.loads(r'''{
           0.718
         ],
         [
-          1.558,
-          0.834
+          1.975,
+          1.09
         ],
         [
           2.104,
           1.196
+        ],
+        [
+          2.126,
+          1.229
         ],
         [
           2.153,
@@ -3533,138 +3537,166 @@ MANIFEST_DATA = json.loads(r'''{
         [
           1.808,
           2.152
+        ],
+        [
+          1.805,
+          2.158
+        ],
+        [
+          1.772,
+          2.205
+        ],
+        [
+          1.771,
+          2.205
+        ],
+        [
+          1.768,
+          2.205
         ]
       ],
-      "point_count": 1646
+      "point_count": 1705
     },
     {
-      "id": "CUST_Level_00_03",
-      "name": "AsBuilt MechanicalEquipment 03",
+      "id": "CUST_Level_00_02",
+      "name": "AsBuilt MechanicalEquipment 02",
       "category": "MechanicalEquipment",
       "revit_category": "OST_MechanicalEquipment",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
-      "base_z": 0.917,
-      "height": 1.86,
-      "area_m2": 1.51,
+      "base_z": 0.978,
+      "height": 1.8,
+      "area_m2": 1.536,
       "polygon": [
         [
-          10.413,
-          -7.393
+          10.604,
+          -7.061
         ],
         [
-          10.707,
-          -7.04
+          10.624,
+          -6.846
         ],
         [
           10.62,
           -6.832
         ],
         [
-          9.926,
-          -6.437
+          10.18,
+          -6.579
         ],
         [
-          8.658,
-          -5.894
+          10.085,
+          -6.526
         ],
         [
-          8.611,
-          -5.885
+          9.726,
+          -6.377
         ],
         [
-          8.536,
-          -5.885
+          8.571,
+          -5.929
         ],
         [
-          8.403,
-          -6.04
+          8.53,
+          -5.929
         ],
         [
-          8.428,
-          -6.115
+          8.494,
+          -5.97
         ],
         [
-          8.45,
-          -6.14
+          8.469,
+          -6.036
         ],
         [
-          8.526,
-          -6.223
+          8.478,
+          -6.081
         ],
         [
-          9.076,
-          -6.823
+          8.487,
+          -6.112
         ],
         [
-          9.171,
-          -6.882
+          8.531,
+          -6.171
         ],
         [
-          9.613,
-          -7.126
+          9.061,
+          -6.83
         ],
         [
-          9.686,
-          -7.165
+          10.207,
+          -7.546
         ],
         [
-          10.223,
-          -7.381
+          10.388,
+          -7.619
         ],
         [
-          10.326,
-          -7.419
+          10.414,
+          -7.609
         ]
       ],
-      "point_count": 1462
+      "point_count": 1572
     },
     {
-      "id": "CUST_Level_00_04",
-      "name": "AsBuilt Casework 04",
+      "id": "CUST_Level_00_03",
+      "name": "AsBuilt Casework 03",
       "category": "Casework",
       "revit_category": "OST_Casework",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
-      "base_z": 0.168,
-      "height": 1.06,
-      "area_m2": 2.925,
+      "base_z": 0.16,
+      "height": 1.186,
+      "area_m2": 2.338,
       "polygon": [
         [
-          -6.581,
-          3.16
+          -6.29,
+          3.207
         ],
         [
-          -6.576,
-          3.077
+          -6.064,
+          0.33
         ],
         [
-          -6.101,
-          0.204
+          -6.036,
+          0.337
+        ],
+        [
+          -6.005,
+          0.366
         ],
         [
           -5.285,
           1.29
         ],
         [
-          -5.005,
-          2.426
+          -5.018,
+          2.376
         ],
         [
-          -4.999,
-          2.462
+          -5.008,
+          2.423
+        ],
+        [
+          -5.007,
+          2.474
         ],
         [
           -5.014,
           2.527
         ],
         [
-          -5.105,
-          2.644
+          -5.029,
+          2.572
         ],
         [
-          -5.182,
-          2.725
+          -5.224,
+          2.77
+        ],
+        [
+          -5.333,
+          2.86
         ],
         [
           -5.377,
@@ -3679,47 +3711,83 @@ MANIFEST_DATA = json.loads(r'''{
           3.016
         ],
         [
-          -5.621,
-          3.042
-        ],
-        [
           -5.71,
           3.094
+        ],
+        [
+          -5.737,
+          3.108
         ],
         [
           -5.964,
           3.228
         ],
         [
-          -6.145,
-          3.304
+          -6.072,
+          3.267
         ],
         [
-          -6.512,
-          3.337
-        ],
-        [
-          -6.554,
-          3.334
-        ],
-        [
-          -6.565,
-          3.327
+          -6.267,
+          3.267
         ]
       ],
-      "point_count": 1397
+      "point_count": 1342
     },
     {
-      "id": "CUST_Level_00_05",
-      "name": "AsBuilt MechanicalEquipment 05",
+      "id": "CUST_Level_00_04",
+      "name": "AsBuilt MechanicalEquipment 04",
       "category": "MechanicalEquipment",
       "revit_category": "OST_MechanicalEquipment",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
       "base_z": 2.395,
-      "height": 0.431,
-      "area_m2": 2.466,
+      "height": 0.378,
+      "area_m2": 3.24,
       "polygon": [
+        [
+          12.759,
+          -1.414
+        ],
+        [
+          11.325,
+          -1.473
+        ],
+        [
+          11.272,
+          -1.572
+        ],
+        [
+          11.119,
+          -1.927
+        ],
+        [
+          11.126,
+          -1.97
+        ],
+        [
+          11.127,
+          -1.975
+        ],
+        [
+          11.178,
+          -2.021
+        ],
+        [
+          11.277,
+          -2.082
+        ],
+        [
+          11.418,
+          -2.164
+        ],
+        [
+          12.824,
+          -2.924
+        ],
+        [
+          13.475,
+          -3.274
+        ],
         [
           13.575,
           -3.277
@@ -3733,16 +3801,12 @@ MANIFEST_DATA = json.loads(r'''{
           -2.974
         ],
         [
-          13.973,
-          -2.574
-        ],
-        [
           14.085,
           -2.362
         ],
         [
-          14.179,
-          -2.173
+          14.174,
+          -2.176
         ],
         [
           13.916,
@@ -3755,56 +3819,20 @@ MANIFEST_DATA = json.loads(r'''{
         [
           12.975,
           -1.527
-        ],
-        [
-          12.759,
-          -1.414
-        ],
-        [
-          12.027,
-          -1.866
-        ],
-        [
-          11.876,
-          -2.026
-        ],
-        [
-          11.873,
-          -2.076
-        ],
-        [
-          11.874,
-          -2.176
-        ],
-        [
-          11.974,
-          -2.324
-        ],
-        [
-          12.124,
-          -2.526
-        ],
-        [
-          12.276,
-          -2.627
-        ],
-        [
-          13.475,
-          -3.274
         ]
       ],
-      "point_count": 1113
+      "point_count": 1298
     },
     {
-      "id": "CUST_Level_00_06",
-      "name": "AsBuilt MechanicalEquipment 06",
+      "id": "CUST_Level_00_05",
+      "name": "AsBuilt MechanicalEquipment 05",
       "category": "MechanicalEquipment",
       "revit_category": "OST_MechanicalEquipment",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
-      "base_z": 2.789,
-      "height": 0.726,
-      "area_m2": 0.758,
+      "base_z": 2.79,
+      "height": 0.721,
+      "area_m2": 0.764,
       "polygon": [
         [
           -1.211,
@@ -3815,16 +3843,20 @@ MANIFEST_DATA = json.loads(r'''{
           0.689
         ],
         [
-          -0.911,
-          0.689
+          -0.909,
+          0.69
         ],
         [
-          -0.893,
-          0.702
+          -0.72,
+          1.023
         ],
         [
-          -0.641,
-          1.143
+          -0.436,
+          1.529
+        ],
+        [
+          -0.383,
+          1.625
         ],
         [
           -0.164,
@@ -3835,7 +3867,7 @@ MANIFEST_DATA = json.loads(r'''{
           2.18
         ],
         [
-          -0.125,
+          -0.124,
           2.184
         ],
         [
@@ -3848,246 +3880,152 @@ MANIFEST_DATA = json.loads(r'''{
         ],
         [
           -0.444,
+          2.351
+        ],
+        [
+          -0.454,
           2.352
         ],
         [
-          -0.446,
-          2.353
-        ],
-        [
-          -0.456,
-          2.351
+          -0.461,
+          2.35
         ],
         [
           -0.504,
           2.305
         ],
         [
-          -0.558,
-          2.223
-        ],
-        [
-          -0.654,
-          2.075
+          -0.607,
+          2.156
         ],
         [
           -0.853,
           1.74
         ],
         [
-          -1.159,
-          1.162
-        ],
-        [
           -1.226,
-          1.025
+          1.076
         ],
         [
           -1.256,
           0.898
         ],
         [
-          -1.253,
-          0.89
+          -1.255,
+          0.892
         ]
       ],
-      "point_count": 764
+      "point_count": 759
     },
     {
-      "id": "CUST_Level_00_07",
-      "name": "AsBuilt Columns 07",
-      "category": "Columns",
-      "revit_category": "OST_Columns",
+      "id": "CUST_Level_00_06",
+      "name": "AsBuilt Furniture 06",
+      "category": "Furniture",
+      "revit_category": "OST_Furniture",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
-      "base_z": 0.129,
-      "height": 1.597,
-      "area_m2": 0.564,
+      "base_z": 0.367,
+      "height": 1.166,
+      "area_m2": 0.522,
       "polygon": [
         [
-          12.228,
-          -4.226
+          -6.365,
+          -0.274
         ],
         [
-          11.372,
-          -3.547
-        ],
-        [
-          11.227,
-          -3.512
-        ],
-        [
-          11.185,
-          -3.559
-        ],
-        [
-          11.174,
-          -3.575
-        ],
-        [
-          11.129,
-          -3.683
-        ],
-        [
-          11.127,
-          -3.817
-        ],
-        [
-          11.13,
-          -3.852
-        ],
-        [
-          11.233,
-          -4.064
-        ],
-        [
-          11.272,
-          -4.109
-        ],
-        [
-          11.361,
-          -4.201
-        ],
-        [
-          11.443,
-          -4.259
-        ],
-        [
-          11.701,
-          -4.401
-        ],
-        [
-          11.994,
-          -4.503
-        ],
-        [
-          12.023,
-          -4.512
-        ],
-        [
-          12.114,
-          -4.526
-        ],
-        [
-          12.152,
-          -4.464
-        ],
-        [
-          12.211,
-          -4.322
-        ]
-      ],
-      "point_count": 515
-    },
-    {
-      "id": "CUST_Level_00_08",
-      "name": "AsBuilt MechanicalEquipment 08",
-      "category": "MechanicalEquipment",
-      "revit_category": "OST_MechanicalEquipment",
-      "level_id": "Level_00",
-      "level_name": "00_Ground_Floor",
-      "base_z": 0.575,
-      "height": 0.961,
-      "area_m2": 0.514,
-      "polygon": [
-        [
-          -7.413,
-          -1.736
-        ],
-        [
-          -7.35,
-          -1.791
-        ],
-        [
-          -7.326,
-          -1.806
-        ],
-        [
-          -7.293,
-          -1.809
-        ],
-        [
-          -7.222,
-          -1.778
-        ],
-        [
-          -7.157,
-          -1.682
-        ],
-        [
-          -6.795,
-          -1.059
+          -6.522,
+          -0.226
         ],
         [
           -6.72,
-          -0.927
+          -0.22
         ],
         [
-          -6.672,
-          -0.838
+          -6.771,
+          -0.224
         ],
         [
-          -6.615,
-          -0.729
+          -6.811,
+          -0.267
         ],
         [
-          -6.498,
-          -0.501
+          -7.06,
+          -0.763
         ],
         [
-          -6.46,
-          -0.427
+          -7.208,
+          -1.323
         ],
         [
-          -6.445,
-          -0.381
+          -7.309,
+          -1.799
         ],
         [
-          -6.445,
-          -0.338
+          -7.258,
+          -1.829
         ],
         [
-          -6.792,
-          -0.41
+          -7.222,
+          -1.782
         ],
         [
-          -6.86,
-          -0.436
+          -7.142,
+          -1.67
         ],
         [
-          -6.89,
-          -0.465
+          -7.055,
+          -1.528
         ],
         [
-          -7.371,
-          -1.428
+          -6.988,
+          -1.416
         ],
         [
-          -7.38,
-          -1.47
+          -6.85,
+          -1.184
         ],
         [
-          -7.387,
-          -1.518
-        ],
-        [
-          -7.409,
-          -1.69
+          -6.388,
+          -0.322
         ]
       ],
-      "point_count": 514
+      "point_count": 682
     },
     {
-      "id": "CUST_Level_00_09",
-      "name": "AsBuilt MechanicalEquipment 09",
+      "id": "CUST_Level_00_07",
+      "name": "AsBuilt MechanicalEquipment 07",
       "category": "MechanicalEquipment",
       "revit_category": "OST_MechanicalEquipment",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
-      "base_z": 2.789,
-      "height": 0.718,
-      "area_m2": 0.587,
+      "base_z": 2.787,
+      "height": 0.726,
+      "area_m2": 0.597,
       "polygon": [
+        [
+          0.058,
+          3.054
+        ],
+        [
+          0.336,
+          3.07
+        ],
+        [
+          0.377,
+          3.123
+        ],
+        [
+          0.576,
+          3.424
+        ],
+        [
+          0.926,
+          4.072
+        ],
+        [
+          0.976,
+          4.171
+        ],
         [
           0.957,
           4.242
@@ -4095,6 +4033,10 @@ MANIFEST_DATA = json.loads(r'''{
         [
           0.841,
           4.546
+        ],
+        [
+          0.841,
+          4.547
         ],
         [
           0.817,
@@ -4109,67 +4051,227 @@ MANIFEST_DATA = json.loads(r'''{
           4.567
         ],
         [
-          0.746,
-          4.556
+          0.748,
+          4.553
         ],
         [
           0.692,
           4.459
         ],
         [
-          -0.003,
-          3.204
+          -0.007,
+          3.2
         ],
         [
           -0.016,
           3.171
         ],
         [
-          -0.021,
-          3.129
+          -0.023,
+          3.126
         ],
         [
-          -0.004,
-          3.097
+          -0.009,
+          3.099
+        ],
+        [
+          -0.006,
+          3.095
         ],
         [
           -0.0,
           3.091
-        ],
-        [
-          0.023,
-          3.078
-        ],
-        [
-          0.027,
-          3.077
-        ],
-        [
-          0.057,
-          3.072
-        ],
-        [
-          0.336,
-          3.07
-        ],
-        [
-          0.374,
-          3.075
-        ],
-        [
-          0.529,
-          3.325
-        ],
-        [
-          0.876,
-          4.022
-        ],
-        [
-          0.937,
-          4.164
         ]
       ],
-      "point_count": 503
+      "point_count": 558
+    },
+    {
+      "id": "CUST_Level_00_08",
+      "name": "AsBuilt MechanicalEquipment 08",
+      "category": "MechanicalEquipment",
+      "revit_category": "OST_MechanicalEquipment",
+      "level_id": "Level_00",
+      "level_name": "00_Ground_Floor",
+      "base_z": 0.449,
+      "height": 0.672,
+      "area_m2": 0.82,
+      "polygon": [
+        [
+          7.61,
+          1.009
+        ],
+        [
+          7.065,
+          0.537
+        ],
+        [
+          7.023,
+          0.477
+        ],
+        [
+          6.967,
+          0.378
+        ],
+        [
+          6.849,
+          0.152
+        ],
+        [
+          6.818,
+          0.079
+        ],
+        [
+          6.82,
+          0.064
+        ],
+        [
+          6.848,
+          -0.014
+        ],
+        [
+          6.865,
+          -0.042
+        ],
+        [
+          6.927,
+          -0.075
+        ],
+        [
+          7.023,
+          -0.077
+        ],
+        [
+          7.075,
+          -0.074
+        ],
+        [
+          7.827,
+          0.18
+        ],
+        [
+          7.859,
+          0.194
+        ],
+        [
+          7.961,
+          0.288
+        ],
+        [
+          7.992,
+          0.318
+        ],
+        [
+          8.039,
+          0.366
+        ],
+        [
+          8.07,
+          0.426
+        ],
+        [
+          8.077,
+          0.44
+        ],
+        [
+          8.103,
+          0.518
+        ],
+        [
+          8.108,
+          0.58
+        ],
+        [
+          8.07,
+          0.709
+        ],
+        [
+          8.018,
+          0.781
+        ],
+        [
+          7.973,
+          0.814
+        ],
+        [
+          7.774,
+          0.924
+        ]
+      ],
+      "point_count": 547
+    },
+    {
+      "id": "CUST_Level_00_09",
+      "name": "AsBuilt SanitaryTerminal 09",
+      "category": "SanitaryTerminal",
+      "revit_category": "OST_PlumbingFixtures",
+      "level_id": "Level_00",
+      "level_name": "00_Ground_Floor",
+      "base_z": 0.144,
+      "height": 0.711,
+      "area_m2": 0.376,
+      "polygon": [
+        [
+          10.093,
+          -5.29
+        ],
+        [
+          10.084,
+          -5.328
+        ],
+        [
+          10.125,
+          -5.374
+        ],
+        [
+          10.379,
+          -5.524
+        ],
+        [
+          10.785,
+          -5.748
+        ],
+        [
+          11.212,
+          -5.927
+        ],
+        [
+          11.219,
+          -5.925
+        ],
+        [
+          11.237,
+          -5.87
+        ],
+        [
+          11.202,
+          -5.8
+        ],
+        [
+          11.058,
+          -5.545
+        ],
+        [
+          10.759,
+          -5.311
+        ],
+        [
+          10.749,
+          -5.305
+        ],
+        [
+          10.717,
+          -5.292
+        ],
+        [
+          10.229,
+          -5.104
+        ],
+        [
+          10.21,
+          -5.098
+        ]
+      ],
+      "point_count": 453
     },
     {
       "id": "CUST_Level_00_10",
@@ -4178,76 +4280,76 @@ MANIFEST_DATA = json.loads(r'''{
       "revit_category": "OST_MechanicalEquipment",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
-      "base_z": 1.415,
-      "height": 1.295,
-      "area_m2": 0.598,
+      "base_z": 0.628,
+      "height": 1.096,
+      "area_m2": 0.433,
       "polygon": [
         [
-          8.073,
-          -2.404
+          11.227,
+          -3.512
         ],
         [
-          8.062,
-          -2.924
+          11.174,
+          -3.575
         ],
         [
-          8.127,
-          -2.973
+          11.099,
+          -3.722
         ],
         [
-          8.224,
-          -3.027
+          11.099,
+          -3.73
         ],
         [
-          8.274,
-          -3.026
+          11.12,
+          -3.824
         ],
         [
-          8.883,
-          -2.777
+          11.167,
+          -4.016
         ],
         [
-          9.071,
-          -2.687
+          11.249,
+          -4.103
         ],
         [
-          9.081,
-          -2.67
+          11.361,
+          -4.201
         ],
         [
-          9.077,
-          -2.626
+          11.451,
+          -4.261
         ],
         [
-          8.874,
-          -2.425
+          11.701,
+          -4.401
         ],
         [
-          8.723,
-          -2.325
+          11.876,
+          -4.475
         ],
         [
-          8.638,
-          -2.277
+          11.959,
+          -4.45
         ],
         [
-          8.365,
-          -2.139
+          11.971,
+          -4.444
         ],
         [
-          8.327,
-          -2.125
+          11.721,
+          -3.825
         ],
         [
-          8.238,
-          -2.096
+          11.624,
+          -3.745
         ],
         [
-          8.156,
-          -2.175
+          11.371,
+          -3.543
         ]
       ],
-      "point_count": 427
+      "point_count": 412
     },
     {
       "id": "CUST_Level_00_11",
@@ -4256,17 +4358,53 @@ MANIFEST_DATA = json.loads(r'''{
       "revit_category": "OST_Furniture",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
-      "base_z": 0.172,
-      "height": 0.826,
-      "area_m2": 0.281,
+      "base_z": 0.142,
+      "height": 0.856,
+      "area_m2": 0.283,
       "polygon": [
+        [
+          -5.228,
+          0.712
+        ],
+        [
+          -4.86,
+          -0.008
+        ],
+        [
+          -4.859,
+          -0.009
+        ],
+        [
+          -4.82,
+          0.018
+        ],
+        [
+          -4.815,
+          0.024
+        ],
+        [
+          -4.774,
+          0.081
+        ],
+        [
+          -4.7,
+          0.218
+        ],
+        [
+          -4.64,
+          0.34
+        ],
+        [
+          -4.578,
+          0.47
+        ],
         [
           -4.545,
           0.545
         ],
         [
           -5.156,
-          0.857
+          0.848
         ],
         [
           -5.167,
@@ -4275,45 +4413,9 @@ MANIFEST_DATA = json.loads(r'''{
         [
           -5.209,
           0.808
-        ],
-        [
-          -5.253,
-          0.718
-        ],
-        [
-          -5.264,
-          0.68
-        ],
-        [
-          -5.279,
-          0.586
-        ],
-        [
-          -5.236,
-          0.533
-        ],
-        [
-          -4.801,
-          0.112
-        ],
-        [
-          -4.685,
-          0.27
-        ],
-        [
-          -4.657,
-          0.314
-        ],
-        [
-          -4.645,
-          0.335
-        ],
-        [
-          -4.606,
-          0.415
         ]
       ],
-      "point_count": 332
+      "point_count": 396
     },
     {
       "id": "CUST_Level_00_12",
@@ -4322,68 +4424,72 @@ MANIFEST_DATA = json.loads(r'''{
       "revit_category": "OST_MechanicalEquipment",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
-      "base_z": 1.036,
-      "height": 0.605,
-      "area_m2": 0.324,
+      "base_z": 0.975,
+      "height": 1.0,
+      "area_m2": 0.168,
       "polygon": [
         [
-          12.091,
-          -4.609
+          9.139,
+          -4.819
         ],
         [
-          12.465,
+          9.149,
+          -4.865
+        ],
+        [
+          9.633,
+          -5.124
+        ],
+        [
+          9.668,
+          -5.068
+        ],
+        [
+          9.758,
+          -4.908
+        ],
+        [
+          9.76,
+          -4.887
+        ],
+        [
+          9.714,
+          -4.84
+        ],
+        [
+          9.563,
+          -4.743
+        ],
+        [
+          9.56,
+          -4.742
+        ],
+        [
+          9.465,
+          -4.693
+        ],
+        [
+          9.356,
+          -4.644
+        ],
+        [
+          9.325,
+          -4.639
+        ],
+        [
+          9.284,
+          -4.638
+        ],
+        [
+          9.24,
+          -4.642
+        ],
+        [
+          9.14,
           -4.811
-        ],
-        [
-          12.675,
-          -4.923
-        ],
-        [
-          12.726,
-          -4.874
-        ],
-        [
-          12.896,
-          -4.567
-        ],
-        [
-          12.905,
-          -4.54
-        ],
-        [
-          12.904,
-          -4.498
-        ],
-        [
-          12.856,
-          -4.446
-        ],
-        [
-          12.659,
-          -4.35
-        ],
-        [
-          12.407,
-          -4.247
-        ],
-        [
-          12.371,
-          -4.237
-        ],
-        [
-          12.278,
-          -4.323
-        ],
-        [
-          12.199,
-          -4.432
-        ],
-        [
-          12.141,
-          -4.519
         ]
       ],
-      "point_count": 330
+      "point_count": 364
     },
     {
       "id": "CUST_Level_00_13",
@@ -4392,33 +4498,33 @@ MANIFEST_DATA = json.loads(r'''{
       "revit_category": "OST_MechanicalEquipment",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
-      "base_z": 0.44,
-      "height": 0.343,
-      "area_m2": 0.478,
+      "base_z": 0.453,
+      "height": 0.333,
+      "area_m2": 0.562,
       "polygon": [
         [
-          6.871,
-          -0.224
+          6.824,
+          -0.127
         ],
         [
-          6.624,
-          -0.726
+          6.626,
+          -0.575
+        ],
+        [
+          6.626,
+          -0.822
         ],
         [
           6.627,
           -0.876
         ],
         [
-          6.677,
-          -0.925
+          6.674,
+          -0.974
         ],
         [
-          7.119,
-          -0.904
-        ],
-        [
-          7.157,
-          -0.902
+          6.719,
+          -0.971
         ],
         [
           7.172,
@@ -4429,12 +4535,20 @@ MANIFEST_DATA = json.loads(r'''{
           -0.861
         ],
         [
-          7.322,
+          7.318,
           -0.822
         ],
         [
-          7.416,
-          -0.616
+          7.356,
+          -0.759
+        ],
+        [
+          7.373,
+          -0.722
+        ],
+        [
+          7.418,
+          -0.613
         ],
         [
           7.423,
@@ -4449,11 +4563,15 @@ MANIFEST_DATA = json.loads(r'''{
           -0.052
         ],
         [
-          7.126,
-          -0.075
+          7.124,
+          -0.026
+        ],
+        [
+          6.874,
+          -0.078
         ]
       ],
-      "point_count": 310
+      "point_count": 363
     },
     {
       "id": "CUST_Level_00_14",
@@ -4462,64 +4580,72 @@ MANIFEST_DATA = json.loads(r'''{
       "revit_category": "OST_MechanicalEquipment",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
-      "base_z": 0.72,
-      "height": 1.1,
-      "area_m2": 0.234,
+      "base_z": 1.036,
+      "height": 0.604,
+      "area_m2": 0.317,
       "polygon": [
         [
-          11.213,
-          -7.425
+          12.113,
+          -4.58
         ],
         [
-          10.595,
-          -7.419
+          12.136,
+          -4.632
         ],
         [
-          10.592,
-          -7.426
+          12.141,
+          -4.634
         ],
         [
-          10.539,
-          -7.584
+          12.465,
+          -4.811
         ],
         [
-          10.682,
-          -7.826
+          12.675,
+          -4.923
         ],
         [
-          10.7,
-          -7.842
+          12.772,
+          -4.775
         ],
         [
-          10.844,
-          -7.961
+          12.896,
+          -4.567
         ],
         [
-          10.893,
-          -7.957
+          12.905,
+          -4.54
         ],
         [
-          10.907,
-          -7.954
+          12.856,
+          -4.446
         ],
         [
-          10.93,
-          -7.93
+          12.624,
+          -4.336
         ],
         [
-          11.025,
-          -7.778
+          12.434,
+          -4.261
         ],
         [
-          11.111,
-          -7.623
+          12.384,
+          -4.248
         ],
         [
-          11.2,
-          -7.452
+          12.342,
+          -4.244
+        ],
+        [
+          12.199,
+          -4.432
+        ],
+        [
+          12.135,
+          -4.542
         ]
       ],
-      "point_count": 304
+      "point_count": 331
     },
     {
       "id": "CUST_Level_00_15",
@@ -4528,84 +4654,84 @@ MANIFEST_DATA = json.loads(r'''{
       "revit_category": "OST_PlumbingFixtures",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
-      "base_z": 0.235,
-      "height": 0.984,
-      "area_m2": 0.343,
+      "base_z": 0.125,
+      "height": 0.599,
+      "area_m2": 0.467,
       "polygon": [
         [
-          13.779,
-          -2.871
+          6.34,
+          -0.871
         ],
         [
-          14.084,
-          -2.374
+          5.688,
+          -1.246
         ],
         [
-          13.901,
-          -2.292
+          5.679,
+          -1.272
         ],
         [
-          13.533,
-          -2.187
+          5.668,
+          -1.324
         ],
         [
-          13.525,
-          -2.185
+          5.669,
+          -1.326
         ],
         [
-          13.507,
-          -2.187
+          5.684,
+          -1.358
         ],
         [
-          13.491,
-          -2.197
+          5.859,
+          -1.626
         ],
         [
-          13.478,
-          -2.208
+          5.89,
+          -1.657
         ],
         [
-          13.447,
-          -2.245
+          5.915,
+          -1.681
         ],
         [
-          13.405,
-          -2.3
+          5.994,
+          -1.703
         ],
         [
-          13.394,
-          -2.322
+          6.236,
+          -1.729
         ],
         [
-          13.341,
-          -2.43
+          6.239,
+          -1.729
         ],
         [
-          13.315,
-          -2.489
+          6.41,
+          -1.513
         ],
         [
-          13.307,
-          -2.532
+          6.507,
+          -1.368
         ],
         [
-          13.312,
-          -2.565
+          6.518,
+          -1.321
         ],
         [
-          13.541,
-          -2.826
+          6.438,
+          -0.934
         ],
         [
-          13.661,
-          -2.887
+          6.437,
+          -0.933
         ],
         [
-          13.748,
-          -2.91
+          6.371,
+          -0.889
         ]
       ],
-      "point_count": 273
+      "point_count": 312
     },
     {
       "id": "CUST_Level_00_16",
@@ -4614,95 +4740,313 @@ MANIFEST_DATA = json.loads(r'''{
       "revit_category": "OST_MechanicalEquipment",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
-      "base_z": 0.37,
-      "height": 0.399,
-      "area_m2": 0.253,
+      "base_z": 2.052,
+      "height": 0.66,
+      "area_m2": 0.603,
       "polygon": [
         [
-          5.495,
-          1.486
+          8.068,
+          -2.381
         ],
         [
-          5.617,
-          1.587
+          8.079,
+          -2.823
         ],
         [
-          5.714,
-          1.794
+          8.089,
+          -2.874
         ],
         [
-          5.718,
-          1.832
+          8.177,
+          -3.025
         ],
         [
-          5.7,
-          1.915
+          9.026,
+          -2.723
         ],
         [
-          5.612,
-          2.008
+          9.126,
+          -2.673
         ],
         [
-          5.563,
-          2.051
+          9.126,
+          -2.623
         ],
         [
-          5.416,
-          2.095
+          9.124,
+          -2.575
         ],
         [
-          5.382,
-          2.084
+          9.121,
+          -2.564
         ],
         [
-          5.338,
-          2.069
+          8.974,
+          -2.474
         ],
         [
-          5.223,
-          1.946
+          8.723,
+          -2.325
         ],
         [
-          5.141,
-          1.802
+          8.365,
+          -2.13
         ],
         [
-          5.125,
-          1.773
+          8.25,
+          -2.092
         ],
         [
-          5.141,
-          1.678
+          8.178,
+          -2.124
         ],
         [
-          5.232,
-          1.587
-        ],
-        [
-          5.284,
-          1.542
-        ],
-        [
-          5.382,
-          1.491
+          8.112,
+          -2.252
         ]
       ],
-      "point_count": 206
+      "point_count": 286
     },
     {
       "id": "CUST_Level_00_17",
-      "name": "AsBuilt Furniture 17",
+      "name": "AsBuilt MechanicalEquipment 17",
+      "category": "MechanicalEquipment",
+      "revit_category": "OST_MechanicalEquipment",
+      "level_id": "Level_00",
+      "level_name": "00_Ground_Floor",
+      "base_z": 0.705,
+      "height": 1.043,
+      "area_m2": 0.203,
+      "polygon": [
+        [
+          11.213,
+          -7.4
+        ],
+        [
+          10.597,
+          -7.517
+        ],
+        [
+          10.587,
+          -7.521
+        ],
+        [
+          10.539,
+          -7.584
+        ],
+        [
+          10.723,
+          -7.827
+        ],
+        [
+          10.844,
+          -7.961
+        ],
+        [
+          10.877,
+          -7.984
+        ],
+        [
+          10.917,
+          -7.96
+        ],
+        [
+          11.045,
+          -7.748
+        ],
+        [
+          11.111,
+          -7.623
+        ],
+        [
+          11.2,
+          -7.452
+        ],
+        [
+          11.209,
+          -7.432
+        ]
+      ],
+      "point_count": 254
+    },
+    {
+      "id": "CUST_Level_00_18",
+      "name": "AsBuilt Furniture 18",
       "category": "Furniture",
       "revit_category": "OST_Furniture",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
-      "base_z": 0.169,
-      "height": 0.599,
-      "area_m2": 0.187,
+      "base_z": 0.176,
+      "height": 0.55,
+      "area_m2": 0.232,
       "polygon": [
         [
-          1.665,
-          6.186
+          0.761,
+          9.447
+        ],
+        [
+          0.787,
+          9.523
+        ],
+        [
+          0.715,
+          9.568
+        ],
+        [
+          0.141,
+          9.621
+        ],
+        [
+          -0.024,
+          9.574
+        ],
+        [
+          -0.064,
+          9.531
+        ],
+        [
+          0.125,
+          9.37
+        ],
+        [
+          0.168,
+          9.34
+        ],
+        [
+          0.244,
+          9.293
+        ],
+        [
+          0.343,
+          9.238
+        ],
+        [
+          0.409,
+          9.208
+        ],
+        [
+          0.512,
+          9.168
+        ],
+        [
+          0.523,
+          9.164
+        ],
+        [
+          0.565,
+          9.184
+        ]
+      ],
+      "point_count": 229
+    },
+    {
+      "id": "CUST_Level_00_19",
+      "name": "AsBuilt MechanicalEquipment 19",
+      "category": "MechanicalEquipment",
+      "revit_category": "OST_MechanicalEquipment",
+      "level_id": "Level_00",
+      "level_name": "00_Ground_Floor",
+      "base_z": 0.581,
+      "height": 0.931,
+      "area_m2": 0.121,
+      "polygon": [
+        [
+          0.465,
+          -2.559
+        ],
+        [
+          0.364,
+          -2.334
+        ],
+        [
+          0.357,
+          -2.333
+        ],
+        [
+          0.328,
+          -2.338
+        ],
+        [
+          0.293,
+          -2.348
+        ],
+        [
+          0.215,
+          -2.419
+        ],
+        [
+          -0.004,
+          -2.666
+        ],
+        [
+          -0.059,
+          -2.738
+        ],
+        [
+          -0.059,
+          -2.746
+        ],
+        [
+          0.069,
+          -2.826
+        ],
+        [
+          0.078,
+          -2.822
+        ],
+        [
+          0.46,
+          -2.573
+        ]
+      ],
+      "point_count": 213
+    },
+    {
+      "id": "CUST_Level_00_20",
+      "name": "AsBuilt Furniture 20",
+      "category": "Furniture",
+      "revit_category": "OST_Furniture",
+      "level_id": "Level_00",
+      "level_name": "00_Ground_Floor",
+      "base_z": 0.174,
+      "height": 0.593,
+      "area_m2": 0.18,
+      "polygon": [
+        [
+          2.037,
+          6.17
+        ],
+        [
+          2.15,
+          6.603
+        ],
+        [
+          2.022,
+          6.673
+        ],
+        [
+          1.959,
+          6.677
+        ],
+        [
+          1.807,
+          6.486
+        ],
+        [
+          1.752,
+          6.389
+        ],
+        [
+          1.691,
+          6.272
+        ],
+        [
+          1.676,
+          6.221
+        ],
+        [
+          1.676,
+          6.191
         ],
         [
           1.727,
@@ -4717,299 +5061,77 @@ MANIFEST_DATA = json.loads(r'''{
           6.043
         ],
         [
-          1.971,
-          6.046
-        ],
-        [
-          2.061,
-          6.18
-        ],
-        [
-          2.094,
-          6.256
-        ],
-        [
-          2.103,
-          6.296
-        ],
-        [
-          2.137,
-          6.604
-        ],
-        [
-          2.03,
-          6.671
-        ],
-        [
-          2.007,
-          6.68
-        ],
-        [
-          1.971,
-          6.676
-        ],
-        [
-          1.794,
-          6.462
-        ],
-        [
-          1.766,
-          6.428
-        ],
-        [
-          1.691,
-          6.272
+          2.023,
+          6.132
         ]
       ],
-      "point_count": 205
-    },
-    {
-      "id": "CUST_Level_00_18",
-      "name": "AsBuilt Furniture 18",
-      "category": "Furniture",
-      "revit_category": "OST_Furniture",
-      "level_id": "Level_00",
-      "level_name": "00_Ground_Floor",
-      "base_z": 0.169,
-      "height": 0.554,
-      "area_m2": 0.174,
-      "polygon": [
-        [
-          0.757,
-          9.562
-        ],
-        [
-          0.021,
-          9.506
-        ],
-        [
-          0.033,
-          9.483
-        ],
-        [
-          0.131,
-          9.386
-        ],
-        [
-          0.218,
-          9.314
-        ],
-        [
-          0.244,
-          9.293
-        ],
-        [
-          0.377,
-          9.223
-        ],
-        [
-          0.512,
-          9.168
-        ],
-        [
-          0.565,
-          9.184
-        ],
-        [
-          0.762,
-          9.472
-        ],
-        [
-          0.779,
-          9.506
-        ]
-      ],
-      "point_count": 191
-    },
-    {
-      "id": "CUST_Level_00_19",
-      "name": "AsBuilt MechanicalEquipment 19",
-      "category": "MechanicalEquipment",
-      "revit_category": "OST_MechanicalEquipment",
-      "level_id": "Level_00",
-      "level_name": "00_Ground_Floor",
-      "base_z": 0.744,
-      "height": 0.546,
-      "area_m2": 0.202,
-      "polygon": [
-        [
-          12.901,
-          -2.949
-        ],
-        [
-          12.979,
-          -2.593
-        ],
-        [
-          12.963,
-          -2.476
-        ],
-        [
-          12.953,
-          -2.447
-        ],
-        [
-          12.836,
-          -2.394
-        ],
-        [
-          12.704,
-          -2.345
-        ],
-        [
-          12.68,
-          -2.337
-        ],
-        [
-          12.634,
-          -2.342
-        ],
-        [
-          12.584,
-          -2.43
-        ],
-        [
-          12.542,
-          -2.513
-        ],
-        [
-          12.516,
-          -2.579
-        ],
-        [
-          12.494,
-          -2.636
-        ],
-        [
-          12.476,
-          -2.696
-        ],
-        [
-          12.478,
-          -2.727
-        ]
-      ],
-      "point_count": 181
-    },
-    {
-      "id": "CUST_Level_00_20",
-      "name": "AsBuilt MechanicalEquipment 20",
-      "category": "MechanicalEquipment",
-      "revit_category": "OST_MechanicalEquipment",
-      "level_id": "Level_00",
-      "level_name": "00_Ground_Floor",
-      "base_z": 0.423,
-      "height": 0.805,
-      "area_m2": 0.205,
-      "polygon": [
-        [
-          12.48,
-          -4.005
-        ],
-        [
-          12.572,
-          -3.927
-        ],
-        [
-          12.524,
-          -3.797
-        ],
-        [
-          12.334,
-          -3.466
-        ],
-        [
-          12.122,
-          -3.412
-        ],
-        [
-          12.046,
-          -3.441
-        ],
-        [
-          12.019,
-          -3.48
-        ],
-        [
-          12.049,
-          -3.711
-        ],
-        [
-          12.08,
-          -3.864
-        ]
-      ],
-      "point_count": 178
+      "point_count": 208
     },
     {
       "id": "CUST_Level_00_21",
-      "name": "AsBuilt MechanicalEquipment 21",
-      "category": "MechanicalEquipment",
-      "revit_category": "OST_MechanicalEquipment",
+      "name": "AsBuilt SanitaryTerminal 21",
+      "category": "SanitaryTerminal",
+      "revit_category": "OST_PlumbingFixtures",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
-      "base_z": 0.875,
-      "height": 0.392,
-      "area_m2": 0.281,
+      "base_z": 0.324,
+      "height": 0.486,
+      "area_m2": 0.345,
       "polygon": [
         [
-          2.149,
-          0.502
+          13.312,
+          -2.565
         ],
         [
-          2.037,
-          0.267
+          13.541,
+          -2.826
         ],
         [
-          2.046,
-          0.189
+          13.661,
+          -2.887
         ],
         [
-          2.074,
-          0.162
+          13.811,
+          -2.867
         ],
         [
-          2.29,
-          0.048
+          14.084,
+          -2.374
         ],
         [
-          2.308,
-          0.056
+          13.901,
+          -2.292
         ],
         [
-          2.376,
-          0.128
+          13.533,
+          -2.187
         ],
         [
-          2.683,
-          0.49
+          13.476,
+          -2.223
         ],
         [
-          2.722,
-          0.571
+          13.406,
+          -2.309
         ],
         [
-          2.628,
-          0.639
+          13.388,
+          -2.334
         ],
         [
-          2.605,
-          0.653
+          13.35,
+          -2.411
         ],
         [
-          2.506,
-          0.705
+          13.326,
+          -2.476
         ],
         [
-          2.325,
-          0.801
-        ],
-        [
-          2.299,
-          0.766
+          13.314,
+          -2.518
         ]
       ],
-      "point_count": 173
+      "point_count": 206
     },
     {
       "id": "CUST_Level_00_22",
@@ -5018,68 +5140,88 @@ MANIFEST_DATA = json.loads(r'''{
       "revit_category": "OST_MechanicalEquipment",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
-      "base_z": 0.742,
-      "height": 0.568,
-      "area_m2": 0.187,
+      "base_z": 0.387,
+      "height": 0.38,
+      "area_m2": 0.242,
       "polygon": [
         [
-          10.193,
-          -1.654
+          5.136,
+          1.723
         ],
         [
-          10.275,
-          -1.575
+          5.148,
+          1.649
         ],
         [
-          10.36,
-          -1.423
+          5.232,
+          1.587
         ],
         [
-          10.401,
-          -1.31
+          5.382,
+          1.491
         ],
         [
-          10.358,
-          -1.193
+          5.475,
+          1.525
         ],
         [
-          10.179,
-          -1.117
+          5.608,
+          1.596
         ],
         [
-          10.083,
-          -1.098
+          5.637,
+          1.645
         ],
         [
-          10.04,
-          -1.134
+          5.7,
+          1.769
         ],
         [
-          9.986,
-          -1.194
+          5.718,
+          1.832
         ],
         [
-          9.933,
-          -1.391
+          5.708,
+          1.87
         ],
         [
-          9.928,
-          -1.424
+          5.632,
+          1.984
         ],
         [
-          9.93,
-          -1.476
+          5.563,
+          2.051
         ],
         [
-          9.932,
-          -1.526
+          5.523,
+          2.061
         ],
         [
-          10.039,
-          -1.606
+          5.424,
+          2.084
+        ],
+        [
+          5.382,
+          2.084
+        ],
+        [
+          5.335,
+          2.055
+        ],
+        [
+          5.239,
+          1.975
+        ],
+        [
+          5.223,
+          1.946
+        ],
+        [
+          5.141,
+          1.802
         ]
       ],
-      "point_count": 148
+      "point_count": 188
     },
     {
       "id": "CUST_Level_00_23",
@@ -5088,80 +5230,422 @@ MANIFEST_DATA = json.loads(r'''{
       "revit_category": "OST_MechanicalEquipment",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
-      "base_z": 0.387,
-      "height": 0.367,
-      "area_m2": 0.219,
+      "base_z": 0.743,
+      "height": 0.594,
+      "area_m2": 0.2,
       "polygon": [
         [
-          7.114,
-          -1.373
+          12.476,
+          -2.696
         ],
         [
-          7.067,
-          -1.139
+          12.573,
+          -2.775
         ],
         [
-          7.012,
-          -1.098
+          12.83,
+          -2.926
         ],
         [
-          6.868,
-          -1.038
+          12.859,
+          -2.893
         ],
         [
-          6.824,
-          -1.032
+          12.972,
+          -2.751
         ],
         [
-          6.723,
-          -1.033
+          13.006,
+          -2.641
         ],
         [
-          6.68,
-          -1.076
+          12.969,
+          -2.524
         ],
         [
-          6.627,
-          -1.176
+          12.923,
+          -2.477
         ],
         [
-          6.606,
-          -1.432
+          12.861,
+          -2.414
         ],
         [
-          6.743,
-          -1.518
+          12.786,
+          -2.38
         ],
         [
-          6.848,
-          -1.577
+          12.704,
+          -2.345
         ],
         [
-          6.935,
-          -1.589
+          12.676,
+          -2.339
         ],
         [
-          7.027,
-          -1.532
+          12.634,
+          -2.342
         ],
         [
-          7.105,
-          -1.457
+          12.545,
+          -2.486
+        ],
+        [
+          12.494,
+          -2.636
         ]
       ],
-      "point_count": 123
+      "point_count": 184
     },
     {
       "id": "CUST_Level_00_24",
-      "name": "AsBuilt SanitaryTerminal 24",
+      "name": "AsBuilt MechanicalEquipment 24",
+      "category": "MechanicalEquipment",
+      "revit_category": "OST_MechanicalEquipment",
+      "level_id": "Level_00",
+      "level_name": "00_Ground_Floor",
+      "base_z": 0.728,
+      "height": 0.613,
+      "area_m2": 0.211,
+      "polygon": [
+        [
+          10.316,
+          -1.522
+        ],
+        [
+          10.401,
+          -1.31
+        ],
+        [
+          10.374,
+          -1.226
+        ],
+        [
+          10.206,
+          -1.069
+        ],
+        [
+          10.171,
+          -1.072
+        ],
+        [
+          10.083,
+          -1.098
+        ],
+        [
+          9.925,
+          -1.237
+        ],
+        [
+          9.895,
+          -1.294
+        ],
+        [
+          9.888,
+          -1.365
+        ],
+        [
+          9.891,
+          -1.402
+        ],
+        [
+          9.935,
+          -1.56
+        ],
+        [
+          10.061,
+          -1.607
+        ],
+        [
+          10.227,
+          -1.662
+        ]
+      ],
+      "point_count": 174
+    },
+    {
+      "id": "CUST_Level_00_25",
+      "name": "AsBuilt MechanicalEquipment 25",
+      "category": "MechanicalEquipment",
+      "revit_category": "OST_MechanicalEquipment",
+      "level_id": "Level_00",
+      "level_name": "00_Ground_Floor",
+      "base_z": 0.907,
+      "height": 0.359,
+      "area_m2": 0.294,
+      "polygon": [
+        [
+          2.149,
+          0.502
+        ],
+        [
+          2.024,
+          0.223
+        ],
+        [
+          2.046,
+          0.189
+        ],
+        [
+          2.086,
+          0.142
+        ],
+        [
+          2.29,
+          0.048
+        ],
+        [
+          2.425,
+          0.078
+        ],
+        [
+          2.477,
+          0.127
+        ],
+        [
+          2.572,
+          0.318
+        ],
+        [
+          2.672,
+          0.531
+        ],
+        [
+          2.677,
+          0.578
+        ],
+        [
+          2.565,
+          0.661
+        ],
+        [
+          2.406,
+          0.758
+        ],
+        [
+          2.373,
+          0.77
+        ],
+        [
+          2.325,
+          0.786
+        ],
+        [
+          2.299,
+          0.766
+        ]
+      ],
+      "point_count": 159
+    },
+    {
+      "id": "CUST_Level_00_26",
+      "name": "AsBuilt MechanicalEquipment 26",
+      "category": "MechanicalEquipment",
+      "revit_category": "OST_MechanicalEquipment",
+      "level_id": "Level_00",
+      "level_name": "00_Ground_Floor",
+      "base_z": 1.125,
+      "height": 0.417,
+      "area_m2": 0.28,
+      "polygon": [
+        [
+          -6.228,
+          1.185
+        ],
+        [
+          -6.27,
+          0.619
+        ],
+        [
+          -6.155,
+          0.421
+        ],
+        [
+          -5.957,
+          0.615
+        ],
+        [
+          -5.847,
+          0.795
+        ],
+        [
+          -5.796,
+          1.091
+        ],
+        [
+          -5.905,
+          1.228
+        ],
+        [
+          -5.98,
+          1.274
+        ],
+        [
+          -6.027,
+          1.276
+        ],
+        [
+          -6.073,
+          1.273
+        ],
+        [
+          -6.174,
+          1.225
+        ]
+      ],
+      "point_count": 149
+    },
+    {
+      "id": "CUST_Level_00_27",
+      "name": "AsBuilt MechanicalEquipment 27",
+      "category": "MechanicalEquipment",
+      "revit_category": "OST_MechanicalEquipment",
+      "level_id": "Level_00",
+      "level_name": "00_Ground_Floor",
+      "base_z": 0.652,
+      "height": 0.611,
+      "area_m2": 0.138,
+      "polygon": [
+        [
+          12.284,
+          -3.527
+        ],
+        [
+          12.134,
+          -3.662
+        ],
+        [
+          12.142,
+          -3.705
+        ],
+        [
+          12.356,
+          -3.982
+        ],
+        [
+          12.383,
+          -4.008
+        ],
+        [
+          12.407,
+          -4.031
+        ],
+        [
+          12.446,
+          -4.052
+        ],
+        [
+          12.459,
+          -4.058
+        ],
+        [
+          12.55,
+          -4.045
+        ],
+        [
+          12.575,
+          -4.041
+        ],
+        [
+          12.625,
+          -4.013
+        ],
+        [
+          12.587,
+          -3.811
+        ]
+      ],
+      "point_count": 146
+    },
+    {
+      "id": "CUST_Level_00_28",
+      "name": "AsBuilt MechanicalEquipment 28",
+      "category": "MechanicalEquipment",
+      "revit_category": "OST_MechanicalEquipment",
+      "level_id": "Level_00",
+      "level_name": "00_Ground_Floor",
+      "base_z": 0.582,
+      "height": 0.472,
+      "area_m2": 0.215,
+      "polygon": [
+        [
+          2.449,
+          0.637
+        ],
+        [
+          2.509,
+          0.301
+        ],
+        [
+          2.578,
+          0.175
+        ],
+        [
+          2.719,
+          0.176
+        ],
+        [
+          3.034,
+          0.332
+        ],
+        [
+          2.96,
+          0.531
+        ],
+        [
+          2.926,
+          0.579
+        ],
+        [
+          2.905,
+          0.603
+        ],
+        [
+          2.879,
+          0.624
+        ],
+        [
+          2.818,
+          0.655
+        ],
+        [
+          2.775,
+          0.675
+        ],
+        [
+          2.733,
+          0.685
+        ],
+        [
+          2.68,
+          0.679
+        ],
+        [
+          2.449,
+          0.64
+        ]
+      ],
+      "point_count": 138
+    },
+    {
+      "id": "CUST_Level_00_29",
+      "name": "AsBuilt SanitaryTerminal 29",
       "category": "SanitaryTerminal",
       "revit_category": "OST_PlumbingFixtures",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
-      "base_z": 0.408,
-      "height": 0.399,
-      "area_m2": 0.128,
+      "base_z": 0.36,
+      "height": 0.447,
+      "area_m2": 0.123,
       "polygon": [
+        [
+          10.321,
+          -0.564
+        ],
+        [
+          10.253,
+          -0.661
+        ],
         [
           10.135,
           -0.936
@@ -5171,70 +5655,226 @@ MANIFEST_DATA = json.loads(r'''{
           -0.961
         ],
         [
-          10.147,
-          -1.067
+          10.148,
+          -1.027
         ],
         [
-          10.171,
-          -1.072
+          10.204,
+          -1.02
         ],
         [
           10.557,
           -0.755
         ],
         [
-          10.656,
-          -0.663
-        ],
-        [
-          10.671,
-          -0.648
+          10.672,
+          -0.649
         ],
         [
           10.677,
           -0.639
         ],
         [
-          10.523,
-          -0.574
-        ],
-        [
-          10.488,
-          -0.565
-        ],
-        [
-          10.321,
-          -0.564
+          10.492,
+          -0.567
         ]
       ],
-      "point_count": 121
+      "point_count": 127
     },
     {
-      "id": "CUST_Level_00_25",
-      "name": "AsBuilt MechanicalEquipment 25",
+      "id": "CUST_Level_00_30",
+      "name": "AsBuilt MechanicalEquipment 30",
       "category": "MechanicalEquipment",
       "revit_category": "OST_MechanicalEquipment",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
-      "base_z": 1.227,
-      "height": 0.325,
-      "area_m2": 0.173,
+      "base_z": 0.389,
+      "height": 0.421,
+      "area_m2": 0.158,
       "polygon": [
         [
-          -6.698,
-          -0.116
+          8.823,
+          -1.257
         ],
         [
-          -6.61,
-          -0.228
+          8.89,
+          -1.414
         ],
         [
-          -6.522,
-          -0.226
+          8.936,
+          -1.474
         ],
         [
-          -6.492,
-          -0.211
+          8.986,
+          -1.519
+        ],
+        [
+          9.039,
+          -1.553
+        ],
+        [
+          9.077,
+          -1.557
+        ],
+        [
+          9.117,
+          -1.556
+        ],
+        [
+          9.122,
+          -1.556
+        ],
+        [
+          9.191,
+          -1.536
+        ],
+        [
+          9.217,
+          -1.516
+        ],
+        [
+          9.265,
+          -1.46
+        ],
+        [
+          9.304,
+          -1.375
+        ],
+        [
+          9.301,
+          -1.322
+        ],
+        [
+          9.254,
+          -1.239
+        ],
+        [
+          9.128,
+          -1.093
+        ],
+        [
+          9.101,
+          -1.069
+        ],
+        [
+          9.072,
+          -1.08
+        ],
+        [
+          8.974,
+          -1.124
+        ],
+        [
+          8.875,
+          -1.182
+        ],
+        [
+          8.835,
+          -1.218
+        ]
+      ],
+      "point_count": 119
+    },
+    {
+      "id": "CUST_Level_00_31",
+      "name": "AsBuilt MechanicalEquipment 31",
+      "category": "MechanicalEquipment",
+      "revit_category": "OST_MechanicalEquipment",
+      "level_id": "Level_00",
+      "level_name": "00_Ground_Floor",
+      "base_z": 0.689,
+      "height": 0.358,
+      "area_m2": 0.128,
+      "polygon": [
+        [
+          2.755,
+          0.132
+        ],
+        [
+          2.48,
+          0.27
+        ],
+        [
+          2.391,
+          0.21
+        ],
+        [
+          2.325,
+          0.018
+        ],
+        [
+          2.323,
+          0.008
+        ],
+        [
+          2.326,
+          -0.022
+        ],
+        [
+          2.337,
+          -0.065
+        ],
+        [
+          2.339,
+          -0.07
+        ],
+        [
+          2.378,
+          -0.117
+        ],
+        [
+          2.461,
+          -0.151
+        ],
+        [
+          2.48,
+          -0.155
+        ],
+        [
+          2.51,
+          -0.16
+        ],
+        [
+          2.576,
+          -0.154
+        ],
+        [
+          2.603,
+          -0.145
+        ],
+        [
+          2.65,
+          -0.104
+        ],
+        [
+          2.708,
+          -0.011
+        ]
+      ],
+      "point_count": 104
+    },
+    {
+      "id": "CUST_Level_00_32",
+      "name": "AsBuilt MechanicalEquipment 32",
+      "category": "MechanicalEquipment",
+      "revit_category": "OST_MechanicalEquipment",
+      "level_id": "Level_00",
+      "level_name": "00_Ground_Floor",
+      "base_z": 1.226,
+      "height": 0.326,
+      "area_m2": 0.176,
+      "polygon": [
+        [
+          -6.655,
+          -0.091
+        ],
+        [
+          -6.509,
+          -0.181
+        ],
+        [
+          -6.468,
+          -0.165
         ],
         [
           -6.28,
@@ -5245,24 +5885,28 @@ MANIFEST_DATA = json.loads(r'''{
           0.09
         ],
         [
-          -6.178,
-          0.314
+          -6.228,
+          0.156
         ],
         [
           -6.193,
           0.347
         ],
         [
-          -6.426,
-          0.323
+          -6.233,
+          0.378
         ],
         [
-          -6.523,
-          0.225
+          -6.378,
+          0.423
         ],
         [
-          -6.61,
-          0.119
+          -6.448,
+          0.378
+        ],
+        [
+          -6.493,
+          0.321
         ],
         [
           -6.671,
@@ -5271,9 +5915,13 @@ MANIFEST_DATA = json.loads(r'''{
         [
           -6.687,
           -0.025
+        ],
+        [
+          -6.667,
+          -0.067
         ]
       ],
-      "point_count": 96
+      "point_count": 98
     }
   ],
   "doors": [
@@ -5414,9 +6062,9 @@ MANIFEST_DATA = json.loads(r'''{
       ]
     },
     {
-      "id": "OP_W_Level_00_15_1",
-      "name": "Detected Door W_Level_00_15_1",
-      "host": "W_Level_00_15",
+      "id": "OP_W_Level_00_14_1",
+      "name": "Detected Door W_Level_00_14_1",
+      "host": "W_Level_00_14",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
       "type": "Door",
@@ -5448,9 +6096,9 @@ MANIFEST_DATA = json.loads(r'''{
       ]
     },
     {
-      "id": "OP_W_Level_00_19_1",
-      "name": "Detected Door W_Level_00_19_1",
-      "host": "W_Level_00_19",
+      "id": "OP_W_Level_00_21_1",
+      "name": "Detected Door W_Level_00_21_1",
+      "host": "W_Level_00_21",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
       "type": "Door",
@@ -5465,9 +6113,9 @@ MANIFEST_DATA = json.loads(r'''{
       ]
     },
     {
-      "id": "OP_W_Level_00_21_M1",
-      "name": "Merged Door W_Level_00_21_1",
-      "host": "W_Level_00_21",
+      "id": "OP_W_Level_00_23_M1",
+      "name": "Merged Door W_Level_00_23_1",
+      "host": "W_Level_00_23",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
       "type": "Door",
@@ -5482,9 +6130,9 @@ MANIFEST_DATA = json.loads(r'''{
       ]
     },
     {
-      "id": "OP_W_Level_00_21_M2",
-      "name": "Merged Door W_Level_00_21_2",
-      "host": "W_Level_00_21",
+      "id": "OP_W_Level_00_23_M2",
+      "name": "Merged Door W_Level_00_23_2",
+      "host": "W_Level_00_23",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
       "type": "Door",
@@ -5499,9 +6147,9 @@ MANIFEST_DATA = json.loads(r'''{
       ]
     },
     {
-      "id": "OP_W_Level_00_21_M3",
-      "name": "Merged Door W_Level_00_21_3",
-      "host": "W_Level_00_21",
+      "id": "OP_W_Level_00_23_M3",
+      "name": "Merged Door W_Level_00_23_3",
+      "host": "W_Level_00_23",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
       "type": "Door",
@@ -5516,9 +6164,26 @@ MANIFEST_DATA = json.loads(r'''{
       ]
     },
     {
-      "id": "OP_W_Level_00_42_C1",
-      "name": "Corner Door W_Level_00_42_1",
-      "host": "W_Level_00_42",
+      "id": "OP_W_Level_00_44_C1",
+      "name": "Corner Door W_Level_00_44_1",
+      "host": "W_Level_00_44",
+      "level_id": "Level_00",
+      "level_name": "00_Ground_Floor",
+      "type": "Door",
+      "offset": 1.057,
+      "width": 0.687,
+      "height": 2.154,
+      "sill_z": -0.031,
+      "pos": [
+        -0.469,
+        0.202,
+        -0.031
+      ]
+    },
+    {
+      "id": "OP_W_Level_00_49_C1",
+      "name": "Corner Door W_Level_00_49_1",
+      "host": "W_Level_00_49",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
       "type": "Door",
@@ -5529,23 +6194,6 @@ MANIFEST_DATA = json.loads(r'''{
       "pos": [
         10.97,
         -1.627,
-        -0.031
-      ]
-    },
-    {
-      "id": "OP_W_Level_00_43_C1",
-      "name": "Corner Door W_Level_00_43_1",
-      "host": "W_Level_00_43",
-      "level_id": "Level_00",
-      "level_name": "00_Ground_Floor",
-      "type": "Door",
-      "offset": 1.057,
-      "width": 0.686,
-      "height": 2.155,
-      "sill_z": -0.031,
-      "pos": [
-        -0.469,
-        0.205,
         -0.031
       ]
     }
@@ -5569,6 +6217,23 @@ MANIFEST_DATA = json.loads(r'''{
       ]
     },
     {
+      "id": "WIN_W_Level_00_05_1",
+      "name": "Detected Window W_Level_00_05_1",
+      "host": "W_Level_00_05",
+      "level_id": "Level_00",
+      "level_name": "00_Ground_Floor",
+      "type": "Window",
+      "offset": 1.5,
+      "width": 0.6,
+      "height": 1.243,
+      "sill_z": 0.782,
+      "pos": [
+        7.774,
+        -3.963,
+        0.782
+      ]
+    },
+    {
       "id": "WIN_W_Level_00_06_1",
       "name": "Detected Window W_Level_00_06_1",
       "host": "W_Level_00_06",
@@ -5583,23 +6248,6 @@ MANIFEST_DATA = json.loads(r'''{
         10.276,
         4.665,
         0.979
-      ]
-    },
-    {
-      "id": "WIN_W_Level_00_14_1",
-      "name": "Detected Window W_Level_00_14_1",
-      "host": "W_Level_00_14",
-      "level_id": "Level_00",
-      "level_name": "00_Ground_Floor",
-      "type": "Window",
-      "offset": 0.45,
-      "width": 0.9,
-      "height": 1.567,
-      "sill_z": 0.837,
-      "pos": [
-        10.422,
-        -5.343,
-        0.837
       ]
     }
   ],
@@ -5636,7 +6284,7 @@ MANIFEST_DATA = json.loads(r'''{
       "name": "Room Level_00_02",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
-      "area_m2": 4.73,
+      "area_m2": 5.18,
       "elevation": -0.031,
       "height": 3.912,
       "polygon": [
@@ -5649,12 +6297,12 @@ MANIFEST_DATA = json.loads(r'''{
           -2.029
         ],
         [
-          11.675,
-          -0.574
+          9.458,
+          0.624
         ],
         [
-          11.589,
-          -0.733
+          9.372,
+          0.465
         ],
         [
           12.698,
@@ -5679,7 +6327,7 @@ MANIFEST_DATA = json.loads(r'''{
       "name": "Room Level_00_03",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
-      "area_m2": 2.82,
+      "area_m2": 2.98,
       "elevation": -0.031,
       "height": 3.912,
       "polygon": [
@@ -5696,22 +6344,6 @@ MANIFEST_DATA = json.loads(r'''{
           -4.084
         ],
         [
-          10.084,
-          -5.034
-        ],
-        [
-          10.876,
-          -5.462
-        ],
-        [
-          10.79,
-          -5.62
-        ],
-        [
-          9.998,
-          -5.192
-        ],
-        [
           9.913,
           -5.351
         ]
@@ -5722,7 +6354,7 @@ MANIFEST_DATA = json.loads(r'''{
       "name": "Room Level_00_04",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
-      "area_m2": 6.51,
+      "area_m2": 7.23,
       "elevation": -0.031,
       "height": 3.912,
       "polygon": [
@@ -5807,8 +6439,24 @@ MANIFEST_DATA = json.loads(r'''{
           -3.408
         ],
         [
-          9.925,
-          -4.948
+          9.292,
+          -4.606
+        ],
+        [
+          9.206,
+          -4.764
+        ],
+        [
+          6.989,
+          -3.567
+        ],
+        [
+          6.904,
+          -3.725
+        ],
+        [
+          9.754,
+          -5.265
         ],
         [
           10.268,
@@ -5959,13 +6607,13 @@ MANIFEST_DATA = json.loads(r'''{
     "00_Ground_Floor": {
       "floor_z": -0.031,
       "ceiling_z": 3.881,
-      "walls": 46,
+      "walls": 48,
       "columns": 2,
       "beams": 3,
       "doors": 16,
       "windows": 3,
-      "wall_cloud_recall_10cm": 0.8062,
-      "mean_surface_support": 0.536
+      "wall_cloud_recall_10cm": 0.8105,
+      "mean_surface_support": 0.555
     }
   },
   "plumbing_fixtures": [],

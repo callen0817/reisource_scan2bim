@@ -80,7 +80,7 @@ class PretrainedSegmenter:
 
         req_z_bins = max(2, int((0.40 * story_h) / z_bin))
         hdr_bin_thresh = int(np.floor(1.95 / z_bin))
-        sill_bin_thresh = int(np.ceil(1.25 / z_bin))
+        sill_bin_thresh = int(np.ceil(1.55 / z_bin))
         keep_sorted = np.zeros(len(s_keys), dtype=bool)
 
         for s, e in zip(starts, ends):

@@ -253,6 +253,253 @@ def evaluate_manifest_qa(manifest):
     }
 
 
+def extract_ifc_gt_manifest(ifc_path):
+    """
+    Extracts canonical metric ground-truth walls, doors, windows, columns, beams, and
+    storey datums directly from any IFC2x3 or IFC4 file via `ifcopenshell`.
+    """
+    import ifcopenshell
+    import ifcopenshell.util.element
+    import ifcopenshell.util.placement
+    import ifcopenshell.util.unit
+
+    model = ifcopenshell.open(ifc_path)
+    scale = float(ifcopenshell.util.unit.calculate_unit_scale(model))
+
+    def _to_world(mat, pt3):
+        v = np.array([pt3[0] * scale, pt3[1] * scale, pt3[2] * scale, 1.0], dtype=float)
+        # get_local_placement returns translation in file units; scale translation column
+        m = np.array(mat, dtype=float)
+        m[:3, 3] *= scale
+        return (m @ v)[:3]
+
+    levels = [
+        {"name": s.Name or f"Storey_{i}", "elevation": round(float(s.Elevation or 0.0) * scale, 3)}
+        for i, s in enumerate(model.by_type("IfcBuildingStorey"))
+    ]
+
+    walls = []
+    seen_w = set()
+    for w in model.by_type("IfcWall"):
+        if w.id() in seen_w:
+            continue
+        seen_w.add(w.id())
+        if not getattr(w, "ObjectPlacement", None) or not getattr(w, "Representation", None):
+            continue
+        try:
+            mat = ifcopenshell.util.placement.get_local_placement(w.ObjectPlacement)
+        except Exception:
+            continue
+
+        p1, p2, thk, height = None, None, None, None
+        # 1. Extract Axis Curve2D start/end if present
+        for sr in w.Representation.Representations or []:
+            ident = (getattr(sr, "RepresentationIdentifier", "") or "").lower()
+            if ident == "axis":
+                for it in sr.Items or []:
+                    if it.is_a("IfcPolyline") and len(it.Points) >= 2:
+                        c0 = it.Points[0].Coordinates
+                        c1 = it.Points[-1].Coordinates
+                        p1 = _to_world(mat, (float(c0[0]), float(c0[1]), 0.0))
+                        p2 = _to_world(mat, (float(c1[0]), float(c1[1]), 0.0))
+            elif ident == "body":
+                for it in sr.Items or []:
+                    if it.is_a("IfcExtrudedAreaSolid"):
+                        height = float(it.Depth) * scale
+                        prof = it.SweptArea
+                        if prof.is_a("IfcRectangleProfileDef"):
+                            dx, dy = float(prof.XDim) * scale, float(prof.YDim) * scale
+                            thk = min(dx, dy)
+                            if p1 is None:
+                                ox, oy = 0.0, 0.0
+                                if getattr(it, "Position", None) and it.Position.Location:
+                                    loc = it.Position.Location.Coordinates
+                                    ox, oy = float(loc[0]), float(loc[1])
+                                half_l = 0.5 * (max(dx, dy) / max(scale, 1e-9))
+                                if dx >= dy:
+                                    p1 = _to_world(mat, (ox - half_l, oy, 0.0))
+                                    p2 = _to_world(mat, (ox + half_l, oy, 0.0))
+                                else:
+                                    p1 = _to_world(mat, (ox, oy - half_l, 0.0))
+                                    p2 = _to_world(mat, (ox, oy + half_l, 0.0))
+                        elif prof.is_a("IfcArbitraryClosedProfileDef"):
+                            curve = getattr(prof, "OuterCurve", None)
+                            if curve and curve.is_a("IfcPolyline") and len(curve.Points) >= 3:
+                                pts = np.array([[float(c) * scale for c in p.Coordinates[:2]] for p in curve.Points], dtype=float)
+                                span = pts.max(axis=0) - pts.min(axis=0)
+                                thk = float(min(span[0], span[1]))
+
+        if thk is None:
+            try:
+                m_ent = ifcopenshell.util.element.get_material(w)
+                ls = getattr(m_ent, "ForLayerSet", None) or (m_ent if m_ent and m_ent.is_a("IfcMaterialLayerSet") else None)
+                if ls and getattr(ls, "MaterialLayers", None):
+                    thk = sum(float(l.LayerThickness) * scale for l in ls.MaterialLayers if l.LayerThickness)
+            except Exception:
+                pass
+
+        if p1 is not None and p2 is not None:
+            L = float(np.linalg.norm(p2[:2] - p1[:2]))
+            if L >= 0.15:
+                walls.append({
+                    "id": w.GlobalId,
+                    "name": w.Name or w.GlobalId,
+                    "start": [round(float(p1[0]), 3), round(float(p1[1]), 3)],
+                    "end": [round(float(p2[0]), 3), round(float(p2[1]), 3)],
+                    "base_z": round(float(p1[2]), 3),
+                    "length": round(L, 3),
+                    "thickness": round(float(thk), 3) if thk and 0.03 <= thk <= 1.2 else 0.15,
+                    "height": round(float(height), 3) if height and 0.3 <= height <= 12.0 else 3.0,
+                })
+
+    def _extract_point_elems(ifc_cls):
+        out = []
+        for el in model.by_type(ifc_cls):
+            if not getattr(el, "ObjectPlacement", None):
+                continue
+            try:
+                mat = ifcopenshell.util.placement.get_local_placement(el.ObjectPlacement)
+                pos = (np.array(mat[:3, 3], dtype=float) * scale).tolist()
+                entry = {"id": el.GlobalId, "name": el.Name or el.GlobalId, "pos": [round(v, 3) for v in pos]}
+                if getattr(el, "OverallWidth", None):
+                    entry["width"] = round(float(el.OverallWidth) * scale, 3)
+                if getattr(el, "OverallHeight", None):
+                    entry["height"] = round(float(el.OverallHeight) * scale, 3)
+                out.append(entry)
+            except Exception:
+                pass
+        return out
+
+    return {
+        "source_ifc": os.path.abspath(ifc_path),
+        "schema": model.schema,
+        "levels": levels,
+        "walls": walls,
+        "doors": _extract_point_elems("IfcDoor"),
+        "windows": _extract_point_elems("IfcWindow"),
+        "columns": _extract_point_elems("IfcColumn"),
+        "beams": _extract_point_elems("IfcBeam"),
+    }
+
+
+def _sample_wall_segments(wall_list, step=0.10):
+    """Samples 2D points (N, 2), unit directions (N, 2), and thicknesses (N,) along wall centerlines."""
+    pts, dirs, thks = [], [], []
+    for w in wall_list:
+        p1 = np.array(w.get("start", w.get("p1")), dtype=float)[:2]
+        p2 = np.array(w.get("end", w.get("p2")), dtype=float)[:2]
+        v = p2 - p1
+        L = float(np.linalg.norm(v))
+        if L < 0.10:
+            continue
+        d = v / L
+        n = max(2, int(np.ceil(L / step)) + 1)
+        ts = np.linspace(0.0, 1.0, n)
+        seg_pts = p1[None, :] + ts[:, None] * v[None, :]
+        pts.append(seg_pts)
+        dirs.append(np.tile(d, (n, 1)))
+        thks.append(np.full(n, float(w.get("thickness", 0.15)), dtype=float))
+    if not pts:
+        return np.empty((0, 2)), np.empty((0, 2)), np.empty(0)
+    return np.vstack(pts), np.vstack(dirs), np.concatenate(thks)
+
+
+def benchmark_against_ifc(gt_ifc_path, auto_manifest_path, wall_tol=0.25, opening_tol=0.65):
+    """
+    General Scan-to-BIM vs. Ground-Truth IFC evaluator:
+    Computes length-weighted Wall Recall, Wall Precision, Wall F1, Mean Centerline Error (mm),
+    Mean Thickness Error (mm), plus Door, Window, and Column F1 metrics.
+    """
+    from scipy.spatial import cKDTree
+
+    gt = extract_ifc_gt_manifest(gt_ifc_path)
+    with open(auto_manifest_path, "r", encoding="utf-8") as f:
+        auto = json.load(f)
+
+    gt_pts, gt_dirs, gt_thks = _sample_wall_segments(gt["walls"])
+    auto_pts, auto_dirs, auto_thks = _sample_wall_segments(auto.get("walls", []))
+
+    wall_eval = {
+        "gt_wall_count": len(gt["walls"]),
+        "auto_wall_count": len(auto.get("walls", [])),
+        "gt_total_length_m": round(sum(w["length"] for w in gt["walls"]), 2),
+        "auto_total_length_m": round(sum(float(w.get("length", 0.0)) for w in auto.get("walls", [])), 2),
+        "recall": 0.0,
+        "precision": 0.0,
+        "f1": 0.0,
+        "mean_centerline_error_mm": 0.0,
+        "mean_thickness_error_mm": 0.0,
+    }
+
+    if len(gt_pts) > 0 and len(auto_pts) > 0:
+        auto_tree = cKDTree(auto_pts)
+        d_g2a, idx_g2a = auto_tree.query(gt_pts, k=1)
+        # Parallelism check (within ~25 deg)
+        par_g2a = np.abs(np.sum(gt_dirs * auto_dirs[idx_g2a], axis=1)) >= 0.90
+        matched_gt = (d_g2a <= wall_tol) & par_g2a
+        recall = float(np.mean(matched_gt))
+
+        gt_tree = cKDTree(gt_pts)
+        d_a2g, idx_a2g = gt_tree.query(auto_pts, k=1)
+        par_a2g = np.abs(np.sum(auto_dirs * gt_dirs[idx_a2g], axis=1)) >= 0.90
+        matched_auto = (d_a2g <= wall_tol) & par_a2g
+        precision = float(np.mean(matched_auto))
+
+        f1 = (2 * precision * recall / (precision + recall)) if (precision + recall) > 0 else 0.0
+        mean_err_mm = float(np.mean(d_g2a[matched_gt]) * 1000.0) if np.any(matched_gt) else 0.0
+        thk_err_mm = float(np.mean(np.abs(gt_thks[matched_gt] - auto_thks[idx_g2a[matched_gt]])) * 1000.0) if np.any(matched_gt) else 0.0
+
+        wall_eval.update({
+            "recall": round(recall, 4),
+            "precision": round(precision, 4),
+            "f1": round(f1, 4),
+            "mean_centerline_error_mm": round(mean_err_mm, 1),
+            "mean_thickness_error_mm": round(thk_err_mm, 1),
+        })
+
+    def _match_points(gt_list, auto_list, pos_key_auto="pos", tol=opening_tol):
+        if not gt_list and not auto_list:
+            return {"gt": 0, "auto": 0, "matched": 0, "recall": 1.0, "precision": 1.0, "f1": 1.0, "mean_err_mm": 0.0}
+        matched_g, dists = set(), []
+        for a in auto_list:
+            ap = a.get(pos_key_auto) or a.get("center")
+            if not ap or len(ap) < 2:
+                continue
+            a_xy = np.array(ap[:2], dtype=float)
+            best_d, best_gi = float("inf"), None
+            for gi, g in enumerate(gt_list):
+                if gi in matched_g:
+                    continue
+                d = float(np.linalg.norm(a_xy - np.array(g["pos"][:2], dtype=float)))
+                if d < best_d and d <= tol:
+                    best_d, best_gi = d, gi
+            if best_gi is not None:
+                matched_g.add(best_gi)
+                dists.append(best_d * 1000.0)
+        rec = len(matched_g) / len(gt_list) if gt_list else 1.0
+        prec = len(matched_g) / len(auto_list) if auto_list else 1.0
+        f1 = (2 * prec * rec / (prec + rec)) if (prec + rec) > 0 else 0.0
+        return {
+            "gt": len(gt_list),
+            "auto": len(auto_list),
+            "matched": len(matched_g),
+            "recall": round(rec, 3),
+            "precision": round(prec, 3),
+            "f1": round(f1, 3),
+            "mean_err_mm": round(float(np.mean(dists)), 1) if dists else 0.0,
+        }
+
+    return {
+        "gt_ifc": os.path.basename(gt_ifc_path),
+        "auto_project": auto.get("project", "Unknown"),
+        "wall_tol_m": wall_tol,
+        "walls": wall_eval,
+        "doors": _match_points(gt["doors"], auto.get("doors", []), pos_key_auto="pos", tol=opening_tol),
+        "windows": _match_points(gt["windows"], auto.get("windows", []), pos_key_auto="pos", tol=opening_tol),
+        "columns": _match_points(gt["columns"], auto.get("columns", []), pos_key_auto="center", tol=opening_tol),
+    }
+
+
 if __name__ == "__main__":
     gt_path = r"C:\Users\calle\.gemini\antigravity\scratch\eyesonpark_gt\all_placed_building_elements.json"
     auto_manifest = r"C:\Users\calle\.gemini\antigravity\scratch\reisource_scan2bim\data\eyesonpark_bim_manifest.json"

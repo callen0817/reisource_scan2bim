@@ -314,6 +314,60 @@ class TestCorePipeline(unittest.TestCase):
         self.assertEqual(len(w1.openings), 1)
         self.assertEqual(w1.openings[0]["type"], "Door")
 
+    def test_ifc_ground_truth_benchmark_roundtrip(self):
+        import json
+        from core.benchmark_engine import benchmark_against_ifc
+        from scripts.export_ifc import export_ifc
+
+        manifest = {
+            "project": "GT_Roundtrip",
+            "levels": [{"id": "Level_00", "name": "L1", "elevation": 0.0}],
+            "slabs": [],
+            "walls": [
+                {"id": "W1", "name": "North", "type": "Exterior", "start": [0.0, 0.0], "end": [6.0, 0.0], "length": 6.0, "base_z": 0.0, "height": 3.0, "thickness": 0.20},
+                {"id": "W2", "name": "East", "type": "Interior", "start": [6.0, 0.0], "end": [6.0, 4.0], "length": 4.0, "base_z": 0.0, "height": 3.0, "thickness": 0.15},
+            ],
+            "doors": [{"id": "D1", "name": "Door 1", "host": "W1", "offset": 3.0, "width": 0.914, "height": 2.134, "sill_z": 0.0, "pos": [3.0, 0.0, 0.0]}],
+            "windows": [],
+            "columns": [{"id": "C1", "name": "Col 1", "center": [2.0, 2.0], "width": 0.30, "depth": 0.30, "base_z": 0.0, "height": 3.0}],
+        }
+        with tempfile.TemporaryDirectory() as tmpdir:
+            m_path = os.path.join(tmpdir, "m.json")
+            ifc_path = os.path.join(tmpdir, "gt.ifc")
+            with open(m_path, "w", encoding="utf-8") as f:
+                json.dump(manifest, f)
+            export_ifc(manifest_path=m_path, out_ifc_path=ifc_path)
+            rep = benchmark_against_ifc(ifc_path, m_path)
+            self.assertGreaterEqual(rep["walls"]["f1"], 0.95)
+            self.assertLess(rep["walls"]["mean_centerline_error_mm"], 5.0)
+            self.assertEqual(rep["doors"]["f1"], 1.0)
+            self.assertEqual(rep["columns"]["f1"], 1.0)
+
+    def test_low_divider_parapet_wall_extraction(self):
+        rng = np.random.default_rng(99)
+        floor_xy = rng.uniform([0.0, 0.0], [6.0, 5.0], size=(2000, 2))
+        floor_pts = np.column_stack([floor_xy, rng.normal(0.0, 0.003, size=2000)])
+        floor_nor = np.tile([0.0, 0.0, 1.0], (len(floor_pts), 1))
+        ceil_pts = np.column_stack([floor_xy, rng.normal(2.80, 0.003, size=2000)])
+        ceil_nor = np.tile([0.0, 0.0, -1.0], (len(ceil_pts), 1))
+
+        # Full-height north & west walls + half-height 1.15m parapet wall along Y=0
+        w_n = _sample_wall_box([0.0, 5.0], [6.0, 5.0], 0.0, 2.80, 0.152, seed=31)
+        w_n_nor = np.where((w_n[:, 1:2] <= 5.0), [0.0, -1.0, 0.0], [0.0, 1.0, 0.0])
+        w_w = _sample_wall_box([0.0, 0.0], [0.0, 5.0], 0.0, 2.80, 0.152, seed=32)
+        w_w_nor = np.where((w_w[:, 0:1] >= 0.0), [1.0, 0.0, 0.0], [-1.0, 0.0, 0.0])
+        w_par = _sample_wall_box([0.0, 0.0], [6.0, 0.0], 0.0, 1.15, 0.200, seed=33)
+        w_par_nor = np.where((w_par[:, 1:2] >= 0.0), [0.0, 1.0, 0.0], [0.0, -1.0, 0.0])
+
+        xyz = np.vstack([floor_pts, ceil_pts, w_n, w_w, w_par])
+        nor = np.vstack([floor_nor, ceil_nor, w_n_nor, w_w_nor, w_par_nor])
+
+        extractor = SpatialBIMExtractor(target_lod=300, voxel_size=0.05, exact_as_built=True)
+        manifest = extractor.extract_from_pointcloud({"xyz": xyz, "normals": nor}, site_name="ParapetTest")
+        low_walls = [w for w in manifest["walls"] if w["type"] == "LowDivider"]
+        self.assertGreaterEqual(len(low_walls), 1)
+        self.assertAlmostEqual(low_walls[0]["height"], 1.15, delta=0.12)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

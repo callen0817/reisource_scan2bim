@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-02T04:07:11.296114",
+  "generated_at": "2026-12-02T05:08:28.215391",
   "projects_ingested": 3,
   "results": [
     {
@@ -18,13 +18,13 @@
         "custom_elements": 6
       },
       "mean_wall_recall_10cm": 0.6822,
-      "mean_surface_support": 0.559,
-      "mean_face_residual_mm": 36.15,
+      "mean_surface_support": 0.558,
+      "mean_face_residual_mm": 36.14,
       "wall_thickness_median_m": 0.152,
       "wall_thickness_max_m": 0.152,
       "over_thick_wall_count": 0,
       "mean_space_poly_to_area_ratio": 1.0,
-      "elapsed_sec": 4.93,
+      "elapsed_sec": 6.24,
       "manifest_path": "data\\av_scanar_test_bim_manifest.json"
     },
     {
@@ -34,22 +34,22 @@
         "levels": 2,
         "slabs": 1,
         "ceilings": 1,
-        "walls": 46,
+        "walls": 48,
         "columns": 2,
         "beams": 3,
         "doors": 16,
         "windows": 3,
         "spaces": 6,
-        "custom_elements": 25
+        "custom_elements": 32
       },
-      "mean_wall_recall_10cm": 0.8062,
-      "mean_surface_support": 0.536,
-      "mean_face_residual_mm": 35.29,
+      "mean_wall_recall_10cm": 0.8105,
+      "mean_surface_support": 0.555,
+      "mean_face_residual_mm": 34.17,
       "wall_thickness_median_m": 0.152,
       "wall_thickness_max_m": 0.572,
       "over_thick_wall_count": 1,
       "mean_space_poly_to_area_ratio": 1.01,
-      "elapsed_sec": 12.05,
+      "elapsed_sec": 18.17,
       "manifest_path": "data\\eyesonpark_auto_bim_manifest.json"
     },
     {
@@ -59,22 +59,22 @@
         "levels": 2,
         "slabs": 2,
         "ceilings": 1,
-        "walls": 32,
+        "walls": 37,
         "columns": 7,
         "beams": 1,
         "doors": 4,
         "windows": 2,
         "spaces": 4,
-        "custom_elements": 9
+        "custom_elements": 10
       },
-      "mean_wall_recall_10cm": 0.7809,
-      "mean_surface_support": 0.642,
-      "mean_face_residual_mm": 34.41,
+      "mean_wall_recall_10cm": 0.9139,
+      "mean_surface_support": 0.672,
+      "mean_face_residual_mm": 31.0,
       "wall_thickness_median_m": 0.152,
-      "wall_thickness_max_m": 0.271,
+      "wall_thickness_max_m": 0.298,
       "over_thick_wall_count": 0,
       "mean_space_poly_to_area_ratio": 1.0,
-      "elapsed_sec": 10.22,
+      "elapsed_sec": 16.19,
       "manifest_path": "data\\245_e_25_15f_bim_manifest.json"
     }
   ]

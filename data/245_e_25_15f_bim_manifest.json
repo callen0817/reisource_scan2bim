@@ -342,7 +342,62 @@
   "walls": [
     {
       "id": "W_Level_00_01",
-      "name": "Exterior Wall 01",
+      "name": "LowDivider Wall 01",
+      "type": "LowDivider",
+      "thickness": 0.298,
+      "length": 11.972,
+      "base_z": -8.608,
+      "height": 1.155,
+      "p1": [
+        -11.845,
+        9.467
+      ],
+      "p2": [
+        -22.296,
+        15.306
+      ],
+      "start": [
+        -11.845,
+        9.467
+      ],
+      "end": [
+        -22.296,
+        15.306
+      ],
+      "base_elevation": -8.608,
+      "openings": [],
+      "mitred_polygon": [
+        [
+          -11.890498099281356,
+          9.66358640275688
+        ],
+        [
+          -22.15739455566113,
+          15.399496870994668
+        ],
+        [
+          -22.435432394820804,
+          15.213478162270462
+        ],
+        [
+          -11.799258288799077,
+          9.271259629539507
+        ]
+      ],
+      "level_id": "Level_00",
+      "level_name": "00_Ground_Floor",
+      "surface_support": 0.81,
+      "double_sided": true,
+      "residuals": {
+        "count": 6234,
+        "mean_abs_error_m": 0.0096,
+        "rmse_m": 0.0226,
+        "estimated_thickness_m": 0.2976
+      }
+    },
+    {
+      "id": "W_Level_00_02",
+      "name": "Exterior Wall 02",
       "type": "Exterior",
       "thickness": 0.271,
       "length": 11.018,
@@ -396,8 +451,63 @@
       }
     },
     {
-      "id": "W_Level_00_02",
-      "name": "Interior Wall 02",
+      "id": "W_Level_00_03",
+      "name": "LowDivider Wall 03",
+      "type": "LowDivider",
+      "thickness": 0.152,
+      "length": 11.066,
+      "base_z": -8.608,
+      "height": 1.184,
+      "p1": [
+        -22.296,
+        15.306
+      ],
+      "p2": [
+        -16.899,
+        24.967
+      ],
+      "start": [
+        -22.296,
+        15.306
+      ],
+      "end": [
+        -16.899,
+        24.967
+      ],
+      "base_elevation": -8.608,
+      "openings": [],
+      "mitred_polygon": [
+        [
+          -22.157394555661135,
+          15.399496870994668
+        ],
+        [
+          -16.87013633050119,
+          24.863335791851586
+        ],
+        [
+          -16.928697505306424,
+          25.07016564657626
+        ],
+        [
+          -22.4354323948208,
+          15.213478162270462
+        ]
+      ],
+      "level_id": "Level_00",
+      "level_name": "00_Ground_Floor",
+      "surface_support": 0.833,
+      "double_sided": false,
+      "residuals": {
+        "count": 4782,
+        "mean_abs_error_m": 0.0081,
+        "rmse_m": 0.0157,
+        "estimated_thickness_m": 0.152
+      }
+    },
+    {
+      "id": "W_Level_00_04",
+      "name": "Interior Wall 04",
       "type": "Interior",
       "thickness": 0.104,
       "length": 9.044,
@@ -422,8 +532,8 @@
       "base_elevation": -8.608,
       "openings": [
         {
-          "id": "OP_W_Level_00_02_M1",
-          "name": "Merged Door W_Level_00_02_1",
+          "id": "OP_W_Level_00_04_M1",
+          "name": "Merged Door W_Level_00_04_1",
           "type": "Door",
           "offset": 2.903,
           "width": 0.945,
@@ -461,8 +571,8 @@
       }
     },
     {
-      "id": "W_Level_00_03",
-      "name": "Exterior Wall 03",
+      "id": "W_Level_00_05",
+      "name": "Exterior Wall 05",
       "type": "Exterior",
       "thickness": 0.152,
       "length": 6.869,
@@ -516,8 +626,63 @@
       }
     },
     {
-      "id": "W_Level_00_04",
-      "name": "Exterior Wall 04",
+      "id": "W_Level_00_06",
+      "name": "LowDivider Wall 06",
+      "type": "LowDivider",
+      "thickness": 0.152,
+      "length": 5.287,
+      "base_z": -8.608,
+      "height": 1.383,
+      "p1": [
+        -14.237,
+        11.905
+      ],
+      "p2": [
+        -11.658,
+        16.521
+      ],
+      "start": [
+        -14.237,
+        11.905
+      ],
+      "end": [
+        -11.658,
+        16.521
+      ],
+      "base_elevation": -8.608,
+      "openings": [],
+      "mitred_polygon": [
+        [
+          -14.170547681208394,
+          11.868096786959285
+        ],
+        [
+          -11.62898796095962,
+          16.417318855538124
+        ],
+        [
+          -11.687549135764854,
+          16.624148710262798
+        ],
+        [
+          -14.303243195973348,
+          11.942231126919005
+        ]
+      ],
+      "level_id": "Level_00",
+      "level_name": "00_Ground_Floor",
+      "surface_support": 0.81,
+      "double_sided": false,
+      "residuals": {
+        "count": 2910,
+        "mean_abs_error_m": 0.0197,
+        "rmse_m": 0.0385,
+        "estimated_thickness_m": 0.1001
+      }
+    },
+    {
+      "id": "W_Level_00_07",
+      "name": "Exterior Wall 07",
       "type": "Exterior",
       "thickness": 0.152,
       "length": 5.239,
@@ -571,8 +736,8 @@
       }
     },
     {
-      "id": "W_Level_00_05",
-      "name": "Exterior Wall 05",
+      "id": "W_Level_00_08",
+      "name": "Exterior Wall 08",
       "type": "Exterior",
       "thickness": 0.152,
       "length": 5.212,
@@ -626,8 +791,118 @@
       }
     },
     {
-      "id": "W_Level_00_06",
-      "name": "Interior Wall 06",
+      "id": "W_Level_00_09",
+      "name": "LowDivider Wall 09",
+      "type": "LowDivider",
+      "thickness": 0.152,
+      "length": 5.27,
+      "base_z": -8.608,
+      "height": 1.168,
+      "p1": [
+        -14.252,
+        23.487
+      ],
+      "p2": [
+        -11.681,
+        28.088
+      ],
+      "start": [
+        -14.252,
+        23.487
+      ],
+      "end": [
+        -11.681,
+        28.088
+      ],
+      "base_elevation": -8.608,
+      "openings": [],
+      "mitred_polygon": [
+        [
+          -14.222235502492724,
+          23.38400636228561
+        ],
+        [
+          -11.651917203162855,
+          27.9847043657301
+        ],
+        [
+          -11.710478377968089,
+          28.191534220454773
+        ],
+        [
+          -14.280796677297959,
+          23.590836217010285
+        ]
+      ],
+      "level_id": "Level_00",
+      "level_name": "00_Ground_Floor",
+      "surface_support": 0.833,
+      "double_sided": false,
+      "residuals": {
+        "count": 1792,
+        "mean_abs_error_m": 0.0089,
+        "rmse_m": 0.0178,
+        "estimated_thickness_m": 0.152
+      }
+    },
+    {
+      "id": "W_Level_00_10",
+      "name": "LowDivider Wall 10",
+      "type": "LowDivider",
+      "thickness": 0.152,
+      "length": 4.796,
+      "base_z": -8.608,
+      "height": 1.182,
+      "p1": [
+        -11.681,
+        28.088
+      ],
+      "p2": [
+        -7.494,
+        25.749
+      ],
+      "start": [
+        -11.681,
+        28.088
+      ],
+      "end": [
+        -7.494,
+        25.749
+      ],
+      "base_elevation": -8.608,
+      "openings": [],
+      "mitred_polygon": [
+        [
+          -11.651917203162855,
+          27.9847043657301
+        ],
+        [
+          -7.531003969277007,
+          25.682432256785486
+        ],
+        [
+          -7.456869629317287,
+          25.81512777155044
+        ],
+        [
+          -11.710478377968089,
+          28.191534220454773
+        ]
+      ],
+      "level_id": "Level_00",
+      "level_name": "00_Ground_Floor",
+      "surface_support": 0.818,
+      "double_sided": false,
+      "residuals": {
+        "count": 1589,
+        "mean_abs_error_m": 0.0102,
+        "rmse_m": 0.0197,
+        "estimated_thickness_m": 0.152
+      }
+    },
+    {
+      "id": "W_Level_00_11",
+      "name": "Interior Wall 11",
       "type": "Interior",
       "thickness": 0.111,
       "length": 4.767,
@@ -681,8 +956,8 @@
       }
     },
     {
-      "id": "W_Level_00_07",
-      "name": "Exterior Wall 07",
+      "id": "W_Level_00_12",
+      "name": "Exterior Wall 12",
       "type": "Exterior",
       "thickness": 0.152,
       "length": 3.43,
@@ -736,24 +1011,24 @@
       }
     },
     {
-      "id": "W_Level_00_08",
-      "name": "Exterior Wall 08",
+      "id": "W_Level_00_13",
+      "name": "Exterior Wall 13",
       "type": "Exterior",
       "thickness": 0.152,
-      "length": 3.137,
+      "length": 3.277,
       "base_z": -8.608,
       "height": 2.474,
       "p1": [
-        -11.536,
-        16.452
+        -11.658,
+        16.521
       ],
       "p2": [
         -8.797,
         14.922
       ],
       "start": [
-        -11.536,
-        16.452
+        -11.658,
+        16.521
       ],
       "end": [
         -8.797,
@@ -763,8 +1038,8 @@
       "openings": [],
       "mitred_polygon": [
         [
-          -11.57313760061383,
-          16.386116372107683
+          -11.62898796095962,
+          16.417318855538124
         ],
         [
           -8.95266533790417,
@@ -775,8 +1050,8 @@
           14.922632525654006
         ],
         [
-          -11.49900326065411,
-          16.518811886872637
+          -11.687549135764854,
+          16.624148710262798
         ]
       ],
       "level_id": "Level_00",
@@ -784,15 +1059,15 @@
       "surface_support": 0.756,
       "double_sided": false,
       "residuals": {
-        "count": 4162,
-        "mean_abs_error_m": 0.0179,
-        "rmse_m": 0.0316,
-        "estimated_thickness_m": 0.1917
+        "count": 4350,
+        "mean_abs_error_m": 0.0194,
+        "rmse_m": 0.0342,
+        "estimated_thickness_m": 0.1901
       }
     },
     {
-      "id": "W_Level_00_09",
-      "name": "Exterior Wall 09",
+      "id": "W_Level_00_14",
+      "name": "Exterior Wall 14",
       "type": "Exterior",
       "thickness": 0.152,
       "length": 3.169,
@@ -817,8 +1092,8 @@
       "base_elevation": -8.608,
       "openings": [
         {
-          "id": "OP_W_Level_00_09_1",
-          "name": "Detected Door W_Level_00_09_1",
+          "id": "OP_W_Level_00_14_1",
+          "name": "Detected Door W_Level_00_14_1",
           "type": "Door",
           "offset": 1.95,
           "width": 0.7,
@@ -856,8 +1131,8 @@
       }
     },
     {
-      "id": "W_Level_00_10",
-      "name": "Exterior Wall 10",
+      "id": "W_Level_00_15",
+      "name": "Exterior Wall 15",
       "type": "Exterior",
       "thickness": 0.152,
       "length": 3.02,
@@ -882,8 +1157,8 @@
       "base_elevation": -8.608,
       "openings": [
         {
-          "id": "WIN_W_Level_00_10_1",
-          "name": "Detected Window W_Level_00_10_1",
+          "id": "WIN_W_Level_00_15_1",
+          "name": "Detected Window W_Level_00_15_1",
           "type": "Window",
           "offset": 1.7,
           "width": 1.2,
@@ -921,8 +1196,63 @@
       }
     },
     {
-      "id": "W_Level_00_11",
-      "name": "Exterior Wall 11",
+      "id": "W_Level_00_16",
+      "name": "LowDivider Wall 16",
+      "type": "LowDivider",
+      "thickness": 0.152,
+      "length": 3.033,
+      "base_z": -8.608,
+      "height": 1.181,
+      "p1": [
+        -16.899,
+        24.967
+      ],
+      "p2": [
+        -14.252,
+        23.487
+      ],
+      "start": [
+        -16.899,
+        24.967
+      ],
+      "end": [
+        -14.252,
+        23.487
+      ],
+      "base_elevation": -8.608,
+      "openings": [],
+      "mitred_polygon": [
+        [
+          -16.87013633050119,
+          24.863335791851586
+        ],
+        [
+          -14.222235502492724,
+          23.38400636228561
+        ],
+        [
+          -14.280796677297959,
+          23.590836217010285
+        ],
+        [
+          -16.928697505306424,
+          25.07016564657626
+        ]
+      ],
+      "level_id": "Level_00",
+      "level_name": "00_Ground_Floor",
+      "surface_support": 0.833,
+      "double_sided": false,
+      "residuals": {
+        "count": 1195,
+        "mean_abs_error_m": 0.0112,
+        "rmse_m": 0.0236,
+        "estimated_thickness_m": 0.152
+      }
+    },
+    {
+      "id": "W_Level_00_17",
+      "name": "Exterior Wall 17",
       "type": "Exterior",
       "thickness": 0.152,
       "length": 4.311,
@@ -947,8 +1277,8 @@
       "base_elevation": -8.608,
       "openings": [
         {
-          "id": "WIN_W_Level_00_11_1",
-          "name": "Detected Window W_Level_00_11_1",
+          "id": "WIN_W_Level_00_17_1",
+          "name": "Detected Window W_Level_00_17_1",
           "type": "Window",
           "offset": 1.15,
           "width": 1.9,
@@ -956,8 +1286,8 @@
           "sill_z": -7.678
         },
         {
-          "id": "OP_W_Level_00_11_C2",
-          "name": "Corner Door W_Level_00_11_2",
+          "id": "OP_W_Level_00_17_C2",
+          "name": "Corner Door W_Level_00_17_2",
           "type": "Door",
           "offset": 3.74,
           "width": 1.083,
@@ -995,8 +1325,8 @@
       }
     },
     {
-      "id": "W_Level_00_12",
-      "name": "Exterior Wall 12",
+      "id": "W_Level_00_18",
+      "name": "Exterior Wall 18",
       "type": "Exterior",
       "thickness": 0.152,
       "length": 2.925,
@@ -1050,8 +1380,8 @@
       }
     },
     {
-      "id": "W_Level_00_13",
-      "name": "Interior Wall 13",
+      "id": "W_Level_00_19",
+      "name": "Interior Wall 19",
       "type": "Interior",
       "thickness": 0.105,
       "length": 2.553,
@@ -1105,8 +1435,8 @@
       }
     },
     {
-      "id": "W_Level_00_14",
-      "name": "Exterior Wall 14",
+      "id": "W_Level_00_20",
+      "name": "Exterior Wall 20",
       "type": "Exterior",
       "thickness": 0.152,
       "length": 2.596,
@@ -1160,8 +1490,8 @@
       }
     },
     {
-      "id": "W_Level_00_15",
-      "name": "Exterior Wall 15",
+      "id": "W_Level_00_21",
+      "name": "Exterior Wall 21",
       "type": "Exterior",
       "thickness": 0.152,
       "length": 2.554,
@@ -1215,8 +1545,8 @@
       }
     },
     {
-      "id": "W_Level_00_17",
-      "name": "Exterior Wall 17",
+      "id": "W_Level_00_23",
+      "name": "Exterior Wall 23",
       "type": "Exterior",
       "thickness": 0.152,
       "length": 2.553,
@@ -1270,8 +1600,8 @@
       }
     },
     {
-      "id": "W_Level_00_18",
-      "name": "Interior Wall 18",
+      "id": "W_Level_00_24",
+      "name": "Interior Wall 24",
       "type": "Interior",
       "thickness": 0.152,
       "length": 2.283,
@@ -1325,8 +1655,8 @@
       }
     },
     {
-      "id": "W_Level_00_19",
-      "name": "Interior Wall 19",
+      "id": "W_Level_00_25",
+      "name": "Interior Wall 25",
       "type": "Interior",
       "thickness": 0.085,
       "length": 2.094,
@@ -1380,8 +1710,8 @@
       }
     },
     {
-      "id": "W_Level_00_20",
-      "name": "Interior Wall 20",
+      "id": "W_Level_00_26",
+      "name": "Interior Wall 26",
       "type": "Interior",
       "thickness": 0.152,
       "length": 1.51,
@@ -1435,8 +1765,8 @@
       }
     },
     {
-      "id": "W_Level_00_21",
-      "name": "Interior Wall 21",
+      "id": "W_Level_00_27",
+      "name": "Interior Wall 27",
       "type": "Interior",
       "thickness": 0.152,
       "length": 1.446,
@@ -1490,8 +1820,8 @@
       }
     },
     {
-      "id": "W_Level_00_22",
-      "name": "Interior Wall 22",
+      "id": "W_Level_00_28",
+      "name": "Interior Wall 28",
       "type": "Interior",
       "thickness": 0.152,
       "length": 1.615,
@@ -1545,63 +1875,8 @@
       }
     },
     {
-      "id": "W_Level_00_23",
-      "name": "Interior Wall 23",
-      "type": "Interior",
-      "thickness": 0.152,
-      "length": 1.219,
-      "base_z": -8.608,
-      "height": 2.474,
-      "p1": [
-        -9.711,
-        9.217
-      ],
-      "p2": [
-        -10.306,
-        8.153
-      ],
-      "start": [
-        -9.711,
-        9.217
-      ],
-      "end": [
-        -10.306,
-        8.153
-      ],
-      "base_elevation": -8.608,
-      "openings": [],
-      "mitred_polygon": [
-        [
-          -9.740709034949482,
-          9.320018624478092
-        ],
-        [
-          -10.335074055866645,
-          8.256144953359707
-        ],
-        [
-          -10.276512881061413,
-          8.04931509863503
-        ],
-        [
-          -9.682147860144248,
-          9.113188769753418
-        ]
-      ],
-      "level_id": "Level_00",
-      "level_name": "00_Ground_Floor",
-      "surface_support": 0.347,
-      "double_sided": false,
-      "residuals": {
-        "count": 2389,
-        "mean_abs_error_m": 0.0542,
-        "rmse_m": 0.0651,
-        "estimated_thickness_m": 0.2409
-      }
-    },
-    {
-      "id": "W_Level_00_24",
-      "name": "Interior Wall 24",
+      "id": "W_Level_00_29",
+      "name": "Interior Wall 29",
       "type": "Interior",
       "thickness": 0.152,
       "length": 1.32,
@@ -1655,8 +1930,63 @@
       }
     },
     {
-      "id": "W_Level_00_25",
-      "name": "Interior Wall 25",
+      "id": "W_Level_00_30",
+      "name": "Interior Wall 30",
+      "type": "Interior",
+      "thickness": 0.152,
+      "length": 1.249,
+      "base_z": -8.608,
+      "height": 2.474,
+      "p1": [
+        -9.696,
+        9.242
+      ],
+      "p2": [
+        -10.305,
+        8.153
+      ],
+      "start": [
+        -9.696,
+        9.242
+      ],
+      "end": [
+        -10.305,
+        8.153
+      ],
+      "base_elevation": -8.608,
+      "openings": [],
+      "mitred_polygon": [
+        [
+          -9.762825053704635,
+          9.279523513597141
+        ],
+        [
+          -10.334687055098223,
+          8.255928743741908
+        ],
+        [
+          -10.27612588029299,
+          8.049098889017232
+        ],
+        [
+          -9.63012953893968,
+          9.205389173637421
+        ]
+      ],
+      "level_id": "Level_00",
+      "level_name": "00_Ground_Floor",
+      "surface_support": 0.403,
+      "double_sided": false,
+      "residuals": {
+        "count": 2408,
+        "mean_abs_error_m": 0.0541,
+        "rmse_m": 0.0649,
+        "estimated_thickness_m": 0.2404
+      }
+    },
+    {
+      "id": "W_Level_00_31",
+      "name": "Interior Wall 31",
       "type": "Interior",
       "thickness": 0.152,
       "length": 1.366,
@@ -1710,8 +2040,8 @@
       }
     },
     {
-      "id": "W_Level_00_26",
-      "name": "Interior Wall 26",
+      "id": "W_Level_00_32",
+      "name": "Interior Wall 32",
       "type": "Interior",
       "thickness": 0.152,
       "length": 1.132,
@@ -1765,8 +2095,8 @@
       }
     },
     {
-      "id": "W_Level_00_27",
-      "name": "Interior Wall 27",
+      "id": "W_Level_00_33",
+      "name": "Interior Wall 33",
       "type": "Interior",
       "thickness": 0.152,
       "length": 1.795,
@@ -1791,8 +2121,8 @@
       "base_elevation": -8.608,
       "openings": [
         {
-          "id": "OP_W_Level_00_27_C1",
-          "name": "Corner Door W_Level_00_27_1",
+          "id": "OP_W_Level_00_33_C1",
+          "name": "Corner Door W_Level_00_33_1",
           "type": "Door",
           "offset": 1.356,
           "width": 0.818,
@@ -1830,8 +2160,8 @@
       }
     },
     {
-      "id": "W_Level_00_29",
-      "name": "Interior Wall 29",
+      "id": "W_Level_00_35",
+      "name": "Interior Wall 35",
       "type": "Interior",
       "thickness": 0.152,
       "length": 0.769,
@@ -1885,8 +2215,8 @@
       }
     },
     {
-      "id": "W_Level_00_30",
-      "name": "Interior Wall 30",
+      "id": "W_Level_00_36",
+      "name": "Interior Wall 36",
       "type": "Interior",
       "thickness": 0.152,
       "length": 0.656,
@@ -1940,8 +2270,8 @@
       }
     },
     {
-      "id": "W_Level_00_31",
-      "name": "Interior Wall 31",
+      "id": "W_Level_00_37",
+      "name": "Interior Wall 37",
       "type": "Interior",
       "thickness": 0.152,
       "length": 0.65,
@@ -1995,63 +2325,8 @@
       }
     },
     {
-      "id": "W_Level_00_32",
-      "name": "Interior Wall 32",
-      "type": "Interior",
-      "thickness": 0.152,
-      "length": 0.568,
-      "base_z": -8.608,
-      "height": 2.474,
-      "p1": [
-        -9.216,
-        8.94
-      ],
-      "p2": [
-        -9.711,
-        9.217
-      ],
-      "start": [
-        -9.216,
-        8.94
-      ],
-      "end": [
-        -9.711,
-        9.217
-      ],
-      "base_elevation": -8.608,
-      "openings": [],
-      "mitred_polygon": [
-        [
-          -9.245077937913589,
-          9.043119406691027
-        ],
-        [
-          -9.740709034949482,
-          9.320018624478092
-        ],
-        [
-          -9.682147860144248,
-          9.113188769753418
-        ],
-        [
-          -9.186516763108354,
-          8.836289551966352
-        ]
-      ],
-      "level_id": "Level_00",
-      "level_name": "00_Ground_Floor",
-      "surface_support": 0.667,
-      "double_sided": false,
-      "residuals": {
-        "count": 787,
-        "mean_abs_error_m": 0.0233,
-        "rmse_m": 0.0384,
-        "estimated_thickness_m": 0.1688
-      }
-    },
-    {
-      "id": "W_Level_00_33",
-      "name": "Interior Wall 33",
+      "id": "W_Level_00_38",
+      "name": "Interior Wall 38",
       "type": "Interior",
       "thickness": 0.152,
       "length": 0.661,
@@ -2105,8 +2380,8 @@
       }
     },
     {
-      "id": "W_Level_00_34",
-      "name": "Interior Wall 34",
+      "id": "W_Level_00_39",
+      "name": "Interior Wall 39",
       "type": "Interior",
       "thickness": 0.152,
       "length": 0.791,
@@ -2316,116 +2591,18 @@
   "custom_elements": [
     {
       "id": "CUST_Level_00_01",
-      "name": "AsBuilt Casework 01",
-      "category": "Casework",
-      "revit_category": "OST_Casework",
-      "level_id": "Level_00",
-      "level_name": "00_Ground_Floor",
-      "base_z": -8.4,
-      "height": 0.998,
-      "area_m2": 1.207,
-      "polygon": [
-        [
-          -7.96,
-          25.936
-        ],
-        [
-          -8.179,
-          26.154
-        ],
-        [
-          -8.481,
-          26.418
-        ],
-        [
-          -11.183,
-          27.841
-        ],
-        [
-          -11.296,
-          27.887
-        ],
-        [
-          -11.619,
-          27.965
-        ],
-        [
-          -11.626,
-          27.967
-        ],
-        [
-          -11.664,
-          27.974
-        ],
-        [
-          -11.685,
-          27.968
-        ],
-        [
-          -11.724,
-          27.912
-        ],
-        [
-          -11.75,
-          27.864
-        ],
-        [
-          -11.812,
-          27.736
-        ],
-        [
-          -11.805,
-          27.721
-        ],
-        [
-          -8.014,
-          25.931
-        ],
-        [
-          -7.97,
-          25.917
-        ]
-      ],
-      "point_count": 1482
-    },
-    {
-      "id": "CUST_Level_00_02",
-      "name": "AsBuilt MechanicalEquipment 02",
+      "name": "AsBuilt MechanicalEquipment 01",
       "category": "MechanicalEquipment",
       "revit_category": "OST_MechanicalEquipment",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
-      "base_z": -8.425,
-      "height": 1.812,
-      "area_m2": 0.585,
+      "base_z": -8.423,
+      "height": 1.841,
+      "area_m2": 0.99,
       "polygon": [
         [
-          -12.779,
-          4.758
-        ],
-        [
-          -12.784,
-          4.397
-        ],
-        [
-          -12.778,
-          4.393
-        ],
-        [
-          -12.703,
-          4.347
-        ],
-        [
-          -12.59,
-          4.296
-        ],
-        [
-          -11.526,
-          4.031
-        ],
-        [
-          -11.292,
-          4.289
+          -11.424,
+          3.975
         ],
         [
           -11.286,
@@ -2440,62 +2617,98 @@
           4.322
         ],
         [
+          -11.325,
+          4.341
+        ],
+        [
           -11.345,
           4.35
         ],
         [
-          -11.78,
-          4.51
+          -13.323,
+          5.237
         ],
         [
-          -11.893,
-          4.551
+          -13.327,
+          5.238
         ],
         [
-          -12.042,
-          4.603
+          -13.336,
+          5.228
         ],
         [
-          -12.074,
-          4.612
+          -13.336,
+          5.228
         ],
         [
-          -12.243,
-          4.658
+          -13.339,
+          5.223
         ],
         [
-          -12.389,
-          4.693
+          -13.369,
+          5.171
+        ],
+        [
+          -13.4,
+          5.086
+        ],
+        [
+          -13.4,
+          5.08
+        ],
+        [
+          -13.395,
+          5.069
+        ],
+        [
+          -12.787,
+          4.399
+        ],
+        [
+          -12.778,
+          4.393
+        ],
+        [
+          -12.703,
+          4.347
+        ],
+        [
+          -12.613,
+          4.295
         ]
       ],
-      "point_count": 929
+      "point_count": 1819
     },
     {
-      "id": "CUST_Level_00_03",
-      "name": "AsBuilt Furniture 03",
+      "id": "CUST_Level_00_02",
+      "name": "AsBuilt Furniture 02",
       "category": "Furniture",
       "revit_category": "OST_Furniture",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
-      "base_z": -8.427,
-      "height": 1.236,
-      "area_m2": 0.373,
+      "base_z": -8.428,
+      "height": 1.238,
+      "area_m2": 0.397,
       "polygon": [
         [
-          -14.474,
-          20.677
+          -14.413,
+          20.721
         ],
         [
-          -14.625,
-          20.555
+          -14.66,
+          20.577
         ],
         [
-          -14.574,
-          20.513
+          -14.607,
+          20.528
         ],
         [
           -14.36,
           20.365
+        ],
+        [
+          -14.32,
+          20.338
         ],
         [
           -14.278,
@@ -2506,16 +2719,16 @@
           20.222
         ],
         [
+          -14.006,
+          20.191
+        ],
+        [
           -13.988,
           20.194
         ],
         [
-          -13.97,
-          20.219
-        ],
-        [
-          -13.801,
-          20.457
+          -13.904,
+          20.303
         ],
         [
           -13.764,
@@ -2530,31 +2743,47 @@
           20.809
         ],
         [
+          -13.603,
+          20.857
+        ],
+        [
           -13.604,
           20.859
         ],
         [
-          -13.862,
-          20.829
+          -13.849,
+          20.853
         ],
         [
-          -14.172,
-          20.771
+          -14.089,
+          20.811
         ]
       ],
-      "point_count": 662
+      "point_count": 868
     },
     {
-      "id": "CUST_Level_00_04",
-      "name": "AsBuilt SanitaryTerminal 04",
+      "id": "CUST_Level_00_03",
+      "name": "AsBuilt SanitaryTerminal 03",
       "category": "SanitaryTerminal",
       "revit_category": "OST_PlumbingFixtures",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
       "base_z": -8.425,
-      "height": 0.59,
-      "area_m2": 0.317,
+      "height": 0.591,
+      "area_m2": 0.326,
       "polygon": [
+        [
+          -11.272,
+          3.889
+        ],
+        [
+          -10.051,
+          3.207
+        ],
+        [
+          -9.947,
+          3.154
+        ],
         [
           -9.943,
           3.157
@@ -2565,7 +2794,7 @@
         ],
         [
           -9.941,
-          3.419
+          3.42
         ],
         [
           -9.964,
@@ -2602,29 +2831,159 @@
         [
           -11.051,
           4.003
-        ],
-        [
-          -11.194,
-          3.852
-        ],
-        [
-          -11.173,
-          3.834
-        ],
-        [
-          -10.587,
-          3.506
-        ],
-        [
-          -10.051,
-          3.207
-        ],
-        [
-          -10.019,
-          3.191
         ]
       ],
-      "point_count": 492
+      "point_count": 651
+    },
+    {
+      "id": "CUST_Level_00_04",
+      "name": "AsBuilt MechanicalEquipment 04",
+      "category": "MechanicalEquipment",
+      "revit_category": "OST_MechanicalEquipment",
+      "level_id": "Level_00",
+      "level_name": "00_Ground_Floor",
+      "base_z": -7.81,
+      "height": 0.611,
+      "area_m2": 0.619,
+      "polygon": [
+        [
+          -11.328,
+          18.877
+        ],
+        [
+          -11.681,
+          18.722
+        ],
+        [
+          -11.751,
+          18.646
+        ],
+        [
+          -11.792,
+          18.599
+        ],
+        [
+          -11.801,
+          18.584
+        ],
+        [
+          -11.805,
+          18.524
+        ],
+        [
+          -11.803,
+          18.468
+        ],
+        [
+          -11.793,
+          18.431
+        ],
+        [
+          -11.754,
+          18.33
+        ],
+        [
+          -11.723,
+          18.273
+        ],
+        [
+          -11.703,
+          18.243
+        ],
+        [
+          -11.689,
+          18.222
+        ],
+        [
+          -11.663,
+          18.187
+        ],
+        [
+          -11.638,
+          18.162
+        ],
+        [
+          -11.611,
+          18.136
+        ],
+        [
+          -11.579,
+          18.113
+        ],
+        [
+          -11.555,
+          18.098
+        ],
+        [
+          -11.463,
+          18.045
+        ],
+        [
+          -11.428,
+          18.026
+        ],
+        [
+          -11.375,
+          18.007
+        ],
+        [
+          -11.317,
+          17.994
+        ],
+        [
+          -11.273,
+          17.991
+        ],
+        [
+          -11.226,
+          17.994
+        ],
+        [
+          -11.177,
+          17.998
+        ],
+        [
+          -11.153,
+          18.001
+        ],
+        [
+          -11.125,
+          18.009
+        ],
+        [
+          -11.079,
+          18.026
+        ],
+        [
+          -11.04,
+          18.042
+        ],
+        [
+          -11.019,
+          18.058
+        ],
+        [
+          -10.885,
+          18.321
+        ],
+        [
+          -10.835,
+          18.453
+        ],
+        [
+          -11.043,
+          18.783
+        ],
+        [
+          -11.089,
+          18.82
+        ],
+        [
+          -11.174,
+          18.862
+        ]
+      ],
+      "point_count": 564
     },
     {
       "id": "CUST_Level_00_05",
@@ -2633,9 +2992,9 @@
       "revit_category": "OST_MechanicalEquipment",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
-      "base_z": -7.013,
-      "height": 0.506,
-      "area_m2": 0.186,
+      "base_z": -7.014,
+      "height": 0.496,
+      "area_m2": 0.188,
       "polygon": [
         [
           -6.079,
@@ -2654,6 +3013,14 @@
           9.55
         ],
         [
+          -5.822,
+          9.585
+        ],
+        [
+          -5.783,
+          9.647
+        ],
+        [
           -5.777,
           9.664
         ],
@@ -2662,8 +3029,16 @@
           9.702
         ],
         [
+          -5.787,
+          9.726
+        ],
+        [
           -5.796,
           9.759
+        ],
+        [
+          -5.847,
+          9.862
         ],
         [
           -5.877,
@@ -2678,8 +3053,8 @@
           9.981
         ],
         [
-          -6.147,
-          9.952
+          -6.152,
+          9.963
         ],
         [
           -6.212,
@@ -2710,145 +3085,81 @@
           9.634
         ],
         [
-          -6.207,
+          -6.211,
           9.574
         ],
         [
-          -6.164,
-          9.538
-        ],
-        [
-          -6.154,
-          9.531
-        ],
-        [
-          -6.105,
-          9.497
+          -6.117,
+          9.498
         ]
       ],
-      "point_count": 394
+      "point_count": 541
     },
     {
       "id": "CUST_Level_00_06",
-      "name": "AsBuilt MechanicalEquipment 06",
-      "category": "MechanicalEquipment",
-      "revit_category": "OST_MechanicalEquipment",
+      "name": "AsBuilt Columns 06",
+      "category": "Columns",
+      "revit_category": "OST_Columns",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
-      "base_z": -7.814,
-      "height": 0.617,
-      "area_m2": 0.415,
+      "base_z": -8.374,
+      "height": 1.886,
+      "area_m2": 0.189,
       "polygon": [
         [
-          -11.019,
-          18.058
+          -3.542,
+          5.439
         ],
         [
-          -10.941,
-          18.326
+          -3.731,
+          5.423
         ],
         [
-          -10.949,
-          18.398
+          -3.738,
+          5.392
         ],
         [
-          -10.968,
-          18.458
+          -3.759,
+          5.221
         ],
         [
-          -11.07,
-          18.521
+          -3.76,
+          5.179
         ],
         [
-          -11.657,
-          18.653
+          -3.759,
+          5.022
         ],
         [
-          -11.751,
-          18.646
+          -3.519,
+          4.98
         ],
         [
-          -11.771,
-          18.616
+          -3.479,
+          4.973
         ],
         [
-          -11.781,
-          18.588
+          -3.375,
+          4.975
         ],
         [
-          -11.795,
-          18.544
+          -3.326,
+          5.027
         ],
         [
-          -11.802,
-          18.439
+          -3.225,
+          5.219
         ],
         [
-          -11.78,
-          18.38
+          -3.274,
+          5.273
         ],
         [
-          -11.763,
-          18.334
-        ],
-        [
-          -11.703,
-          18.243
-        ],
-        [
-          -11.663,
-          18.187
-        ],
-        [
-          -11.611,
-          18.136
-        ],
-        [
-          -11.579,
-          18.113
-        ],
-        [
-          -11.555,
-          18.098
-        ],
-        [
-          -11.463,
-          18.045
-        ],
-        [
-          -11.428,
-          18.026
-        ],
-        [
-          -11.375,
-          18.007
-        ],
-        [
-          -11.273,
-          17.991
-        ],
-        [
-          -11.226,
-          17.994
-        ],
-        [
-          -11.177,
-          17.998
-        ],
-        [
-          -11.153,
-          18.001
-        ],
-        [
-          -11.079,
-          18.026
-        ],
-        [
-          -11.04,
-          18.042
+          -3.538,
+          5.437
         ]
       ],
-      "point_count": 333
+      "point_count": 478
     },
     {
       "id": "CUST_Level_00_07",
@@ -2858,36 +3169,12 @@
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
       "base_z": -8.426,
-      "height": 0.421,
-      "area_m2": 0.397,
+      "height": 0.422,
+      "area_m2": 0.437,
       "polygon": [
         [
-          -4.84,
-          9.368
-        ],
-        [
-          -4.772,
-          9.413
-        ],
-        [
-          -4.528,
-          9.826
-        ],
-        [
-          -4.499,
-          9.941
-        ],
-        [
-          -4.528,
-          10.024
-        ],
-        [
-          -4.569,
-          10.066
-        ],
-        [
-          -4.835,
-          10.219
+          -4.465,
+          10.166
         ],
         [
           -4.883,
@@ -2906,15 +3193,15 @@
           9.936
         ],
         [
-          -5.213,
-          9.683
+          -5.216,
+          9.716
         ],
         [
           -5.236,
           9.622
         ],
         [
-          -5.219,
+          -5.222,
           9.574
         ],
         [
@@ -2922,15 +3209,35 @@
           9.496
         ],
         [
-          -4.878,
-          9.372
+          -4.875,
+          9.368
         ],
         [
-          -4.849,
+          -4.84,
           9.368
+        ],
+        [
+          -4.829,
+          9.37
+        ],
+        [
+          -4.797,
+          9.385
+        ],
+        [
+          -4.772,
+          9.413
+        ],
+        [
+          -4.749,
+          9.44
+        ],
+        [
+          -4.483,
+          9.903
         ]
       ],
-      "point_count": 326
+      "point_count": 438
     },
     {
       "id": "CUST_Level_00_08",
@@ -2939,72 +3246,10 @@
       "revit_category": "OST_PlumbingFixtures",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
-      "base_z": -8.208,
-      "height": 0.333,
-      "area_m2": 0.18,
+      "base_z": -8.306,
+      "height": 0.511,
+      "area_m2": 0.481,
       "polygon": [
-        [
-          -9.075,
-          13.672
-        ],
-        [
-          -9.203,
-          13.304
-        ],
-        [
-          -9.155,
-          13.14
-        ],
-        [
-          -9.024,
-          13.13
-        ],
-        [
-          -8.972,
-          13.13
-        ],
-        [
-          -8.93,
-          13.139
-        ],
-        [
-          -8.88,
-          13.181
-        ],
-        [
-          -8.675,
-          13.426
-        ],
-        [
-          -8.685,
-          13.438
-        ],
-        [
-          -8.771,
-          13.525
-        ],
-        [
-          -8.872,
-          13.577
-        ]
-      ],
-      "point_count": 157
-    },
-    {
-      "id": "CUST_Level_00_09",
-      "name": "AsBuilt SanitaryTerminal 09",
-      "category": "SanitaryTerminal",
-      "revit_category": "OST_PlumbingFixtures",
-      "level_id": "Level_00",
-      "level_name": "00_Ground_Floor",
-      "base_z": -8.395,
-      "height": 0.499,
-      "area_m2": 0.185,
-      "polygon": [
-        [
-          -2.902,
-          7.862
-        ],
         [
           -2.83,
           7.703
@@ -3018,50 +3263,182 @@
           7.525
         ],
         [
-          -2.474,
-          7.53
+          -2.115,
+          8.173
         ],
         [
-          -2.426,
-          7.626
+          -2.061,
+          8.272
         ],
         [
-          -2.33,
-          7.826
+          -1.984,
+          8.433
         ],
         [
-          -2.359,
-          7.87
+          -1.98,
+          8.461
         ],
         [
-          -2.633,
-          8.006
+          -2.042,
+          8.503
         ],
         [
-          -2.673,
-          8.018
+          -2.132,
+          8.557
         ],
         [
-          -2.72,
-          8.025
+          -2.215,
+          8.6
         ],
         [
-          -2.779,
-          8.013
+          -2.823,
+          8.005
         ],
         [
           -2.858,
           7.959
+        ],
+        [
+          -2.902,
+          7.862
+        ],
+        [
+          -2.894,
+          7.798
         ]
       ],
-      "point_count": 154
+      "point_count": 438
+    },
+    {
+      "id": "CUST_Level_00_09",
+      "name": "AsBuilt SanitaryTerminal 09",
+      "category": "SanitaryTerminal",
+      "revit_category": "OST_PlumbingFixtures",
+      "level_id": "Level_00",
+      "level_name": "00_Ground_Floor",
+      "base_z": -8.206,
+      "height": 0.439,
+      "area_m2": 0.456,
+      "polygon": [
+        [
+          -9.203,
+          13.304
+        ],
+        [
+          -9.205,
+          13.275
+        ],
+        [
+          -9.155,
+          13.14
+        ],
+        [
+          -8.313,
+          12.896
+        ],
+        [
+          -8.272,
+          12.889
+        ],
+        [
+          -8.238,
+          12.895
+        ],
+        [
+          -8.189,
+          12.941
+        ],
+        [
+          -8.096,
+          13.14
+        ],
+        [
+          -8.223,
+          13.221
+        ],
+        [
+          -8.325,
+          13.278
+        ],
+        [
+          -8.383,
+          13.311
+        ],
+        [
+          -8.771,
+          13.525
+        ],
+        [
+          -8.872,
+          13.577
+        ],
+        [
+          -9.075,
+          13.672
+        ]
+      ],
+      "point_count": 414
+    },
+    {
+      "id": "CUST_Level_00_10",
+      "name": "AsBuilt Furniture 10",
+      "category": "Furniture",
+      "revit_category": "OST_Furniture",
+      "level_id": "Level_00",
+      "level_name": "00_Ground_Floor",
+      "base_z": -8.43,
+      "height": 0.541,
+      "area_m2": 0.192,
+      "polygon": [
+        [
+          -11.105,
+          17.951
+        ],
+        [
+          -11.177,
+          18.192
+        ],
+        [
+          -11.619,
+          18.557
+        ],
+        [
+          -11.652,
+          18.575
+        ],
+        [
+          -11.72,
+          18.516
+        ],
+        [
+          -11.802,
+          18.439
+        ],
+        [
+          -11.871,
+          18.366
+        ],
+        [
+          -11.847,
+          18.347
+        ],
+        [
+          -11.707,
+          18.246
+        ],
+        [
+          -11.382,
+          18.06
+        ]
+      ],
+      "point_count": 225
     }
   ],
   "doors": [
     {
-      "id": "OP_W_Level_00_02_M1",
-      "name": "Merged Door W_Level_00_02_1",
-      "host": "W_Level_00_02",
+      "id": "OP_W_Level_00_04_M1",
+      "name": "Merged Door W_Level_00_04_1",
+      "host": "W_Level_00_04",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
       "type": "Door",
@@ -3076,9 +3453,9 @@
       ]
     },
     {
-      "id": "OP_W_Level_00_09_1",
-      "name": "Detected Door W_Level_00_09_1",
-      "host": "W_Level_00_09",
+      "id": "OP_W_Level_00_14_1",
+      "name": "Detected Door W_Level_00_14_1",
+      "host": "W_Level_00_14",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
       "type": "Door",
@@ -3093,9 +3470,9 @@
       ]
     },
     {
-      "id": "OP_W_Level_00_11_C2",
-      "name": "Corner Door W_Level_00_11_2",
-      "host": "W_Level_00_11",
+      "id": "OP_W_Level_00_17_C2",
+      "name": "Corner Door W_Level_00_17_2",
+      "host": "W_Level_00_17",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
       "type": "Door",
@@ -3110,9 +3487,9 @@
       ]
     },
     {
-      "id": "OP_W_Level_00_27_C1",
-      "name": "Corner Door W_Level_00_27_1",
-      "host": "W_Level_00_27",
+      "id": "OP_W_Level_00_33_C1",
+      "name": "Corner Door W_Level_00_33_1",
+      "host": "W_Level_00_33",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
       "type": "Door",
@@ -3129,9 +3506,9 @@
   ],
   "windows": [
     {
-      "id": "WIN_W_Level_00_10_1",
-      "name": "Detected Window W_Level_00_10_1",
-      "host": "W_Level_00_10",
+      "id": "WIN_W_Level_00_15_1",
+      "name": "Detected Window W_Level_00_15_1",
+      "host": "W_Level_00_15",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
       "type": "Window",
@@ -3146,9 +3523,9 @@
       ]
     },
     {
-      "id": "WIN_W_Level_00_11_1",
-      "name": "Detected Window W_Level_00_11_1",
-      "host": "W_Level_00_11",
+      "id": "WIN_W_Level_00_17_1",
+      "name": "Detected Window W_Level_00_17_1",
+      "host": "W_Level_00_17",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
       "type": "Window",
@@ -3271,13 +3648,13 @@
       "name": "Room Level_00_03",
       "level_id": "Level_00",
       "level_name": "00_Ground_Floor",
-      "area_m2": 3.11,
+      "area_m2": 3.56,
       "elevation": -8.608,
       "height": 2.474,
       "polygon": [
         [
-          -9.241,
-          9.081
+          -9.855,
+          7.981
         ],
         [
           -8.714,
@@ -3298,6 +3675,18 @@
         [
           -9.712,
           9.345
+        ],
+        [
+          -9.555,
+          9.257
+        ],
+        [
+          -10.169,
+          8.157
+        ],
+        [
+          -10.012,
+          8.069
         ]
       ]
     },
@@ -3333,13 +3722,13 @@
     "00_Ground_Floor": {
       "floor_z": -8.608,
       "ceiling_z": -6.134,
-      "walls": 32,
+      "walls": 37,
       "columns": 7,
       "beams": 1,
       "doors": 4,
       "windows": 2,
-      "wall_cloud_recall_10cm": 0.7809,
-      "mean_surface_support": 0.642
+      "wall_cloud_recall_10cm": 0.9139,
+      "mean_surface_support": 0.672
     }
   },
   "plumbing_fixtures": [],
