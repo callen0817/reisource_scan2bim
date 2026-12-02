@@ -404,25 +404,17 @@ def _sample_wall_segments(wall_list, step=0.10):
     return np.vstack(pts), np.vstack(dirs), np.concatenate(thks)
 
 
-def benchmark_against_ifc(gt_ifc_path, auto_manifest_path, wall_tol=0.25, opening_tol=0.65):
-    """
-    General Scan-to-BIM vs. Ground-Truth IFC evaluator:
-    Computes length-weighted Wall Recall, Wall Precision, Wall F1, Mean Centerline Error (mm),
-    Mean Thickness Error (mm), plus Door, Window, and Column F1 metrics.
-    """
+def _benchmark_gt_dict(gt, auto, gt_label, wall_tol=0.25, opening_tol=0.65):
+    """Core metric evaluator comparing canonical GT dict against an automated BIM manifest."""
     from scipy.spatial import cKDTree
 
-    gt = extract_ifc_gt_manifest(gt_ifc_path)
-    with open(auto_manifest_path, "r", encoding="utf-8") as f:
-        auto = json.load(f)
-
-    gt_pts, gt_dirs, gt_thks = _sample_wall_segments(gt["walls"])
+    gt_pts, gt_dirs, gt_thks = _sample_wall_segments(gt.get("walls", []))
     auto_pts, auto_dirs, auto_thks = _sample_wall_segments(auto.get("walls", []))
 
     wall_eval = {
-        "gt_wall_count": len(gt["walls"]),
+        "gt_wall_count": len(gt.get("walls", [])),
         "auto_wall_count": len(auto.get("walls", [])),
-        "gt_total_length_m": round(sum(w["length"] for w in gt["walls"]), 2),
+        "gt_total_length_m": round(sum(float(w.get("length", 0.0)) for w in gt.get("walls", [])), 2),
         "auto_total_length_m": round(sum(float(w.get("length", 0.0)) for w in auto.get("walls", [])), 2),
         "recall": 0.0,
         "precision": 0.0,
@@ -434,7 +426,6 @@ def benchmark_against_ifc(gt_ifc_path, auto_manifest_path, wall_tol=0.25, openin
     if len(gt_pts) > 0 and len(auto_pts) > 0:
         auto_tree = cKDTree(auto_pts)
         d_g2a, idx_g2a = auto_tree.query(gt_pts, k=1)
-        # Parallelism check (within ~25 deg)
         par_g2a = np.abs(np.sum(gt_dirs * auto_dirs[idx_g2a], axis=1)) >= 0.90
         matched_gt = (d_g2a <= wall_tol) & par_g2a
         recall = float(np.mean(matched_gt))
@@ -457,6 +448,33 @@ def benchmark_against_ifc(gt_ifc_path, auto_manifest_path, wall_tol=0.25, openin
             "mean_thickness_error_mm": round(thk_err_mm, 1),
         })
 
+    in_scope_walls = None
+    if len(gt_pts) > 0 and len(auto_pts) > 0:
+        gt_mn = gt_pts.min(axis=0) - 0.50
+        gt_mx = gt_pts.max(axis=0) + 0.50
+        in_mask = np.all((auto_pts >= gt_mn) & (auto_pts <= gt_mx), axis=1)
+        if np.any(in_mask):
+            sc_pts = auto_pts[in_mask]
+            sc_dirs = auto_dirs[in_mask]
+            sc_thks = auto_thks[in_mask]
+            sc_tree = cKDTree(sc_pts)
+            d_g2s, idx_g2s = sc_tree.query(gt_pts, k=1)
+            par_g2s = np.abs(np.sum(gt_dirs * sc_dirs[idx_g2s], axis=1)) >= 0.90
+            m_gt_s = (d_g2s <= wall_tol) & par_g2s
+            s_rec = float(np.mean(m_gt_s))
+            d_s2g, idx_s2g = gt_tree.query(sc_pts, k=1)
+            par_s2g = np.abs(np.sum(sc_dirs * gt_dirs[idx_s2g], axis=1)) >= 0.90
+            m_sc = (d_s2g <= wall_tol) & par_s2g
+            s_prec = float(np.mean(m_sc))
+            s_f1 = (2 * s_prec * s_rec / (s_prec + s_rec)) if (s_prec + s_rec) > 0 else 0.0
+            in_scope_walls = {
+                "recall": round(s_rec, 4),
+                "precision": round(s_prec, 4),
+                "f1": round(s_f1, 4),
+                "mean_centerline_error_mm": round(float(np.mean(d_g2s[m_gt_s]) * 1000.0), 1) if np.any(m_gt_s) else 0.0,
+                "mean_thickness_error_mm": round(float(np.mean(np.abs(gt_thks[m_gt_s] - sc_thks[idx_g2s[m_gt_s]])) * 1000.0), 1) if np.any(m_gt_s) else 0.0,
+            }
+
     def _match_points(gt_list, auto_list, pos_key_auto="pos", tol=opening_tol):
         if not gt_list and not auto_list:
             return {"gt": 0, "auto": 0, "matched": 0, "recall": 1.0, "precision": 1.0, "f1": 1.0, "mean_err_mm": 0.0}
@@ -470,7 +488,10 @@ def benchmark_against_ifc(gt_ifc_path, auto_manifest_path, wall_tol=0.25, openin
             for gi, g in enumerate(gt_list):
                 if gi in matched_g:
                     continue
-                d = float(np.linalg.norm(a_xy - np.array(g["pos"][:2], dtype=float)))
+                gp = g.get("pos") or g.get("center")
+                if not gp or len(gp) < 2:
+                    continue
+                d = float(np.linalg.norm(a_xy - np.array(gp[:2], dtype=float)))
                 if d < best_d and d <= tol:
                     best_d, best_gi = d, gi
             if best_gi is not None:
@@ -489,15 +510,105 @@ def benchmark_against_ifc(gt_ifc_path, auto_manifest_path, wall_tol=0.25, openin
             "mean_err_mm": round(float(np.mean(dists)), 1) if dists else 0.0,
         }
 
-    return {
-        "gt_ifc": os.path.basename(gt_ifc_path),
+    out = {
+        "gt_source": gt_label,
         "auto_project": auto.get("project", "Unknown"),
         "wall_tol_m": wall_tol,
         "walls": wall_eval,
-        "doors": _match_points(gt["doors"], auto.get("doors", []), pos_key_auto="pos", tol=opening_tol),
-        "windows": _match_points(gt["windows"], auto.get("windows", []), pos_key_auto="pos", tol=opening_tol),
-        "columns": _match_points(gt["columns"], auto.get("columns", []), pos_key_auto="center", tol=opening_tol),
+        "doors": _match_points(gt.get("doors", []), auto.get("doors", []), pos_key_auto="pos", tol=opening_tol),
+        "windows": _match_points(gt.get("windows", []), auto.get("windows", []), pos_key_auto="pos", tol=opening_tol),
+        "columns": _match_points(gt.get("columns", []), auto.get("columns", []), pos_key_auto="center", tol=opening_tol),
     }
+    if in_scope_walls is not None:
+        out["walls_in_gt_scope"] = in_scope_walls
+    return out
+
+
+def _transform_auto_manifest_2d(auto, origin_m, basis_x, basis_y):
+    """Applies a Revit PointCloudInstance rigid 2D transform (x' = origin + x*bx_u + y*by_u) to an auto manifest.
+    Normalizes basis_x/basis_y to unit vectors because Revit stores meters-to-feet scale (~3.28084) in BasisX/BasisY.
+    """
+    ox, oy = float(origin_m[0]), float(origin_m[1])
+    bx = np.array(basis_x[:2], dtype=float)
+    by = np.array(basis_y[:2], dtype=float)
+    nx = float(np.linalg.norm(bx))
+    ny = float(np.linalg.norm(by))
+    if nx > 1e-9:
+        bx = bx / nx
+    if ny > 1e-9:
+        by = by / ny
+
+    def _tf(pt):
+        px, py = float(pt[0]), float(pt[1])
+        out = [ox + px * bx[0] + py * by[0], oy + px * bx[1] + py * by[1]]
+        if len(pt) >= 3:
+            out.append(float(pt[2]) + float(origin_m[2]))
+        return out
+
+    tf_auto = dict(auto)
+    tf_auto["walls"] = [
+        {**w, "start": _tf(w.get("start", w.get("p1"))), "end": _tf(w.get("end", w.get("p2")))}
+        for w in auto.get("walls", [])
+    ]
+    tf_auto["doors"] = [{**d, "pos": _tf(d["pos"])} for d in auto.get("doors", []) if d.get("pos")]
+    tf_auto["windows"] = [{**wi, "pos": _tf(wi["pos"])} for wi in auto.get("windows", []) if wi.get("pos")]
+    tf_auto["columns"] = [{**c, "center": _tf(c["center"])} for c in auto.get("columns", []) if c.get("center")]
+    return tf_auto
+
+
+def _alignment_score(rep):
+    """Combined alignment quality score across walls, columns, doors, and windows present in GT."""
+    score = 0.0
+    if rep["walls"]["gt_wall_count"] > 0:
+        score += 3.0 * float(rep["walls"]["f1"])
+    if rep["columns"]["gt"] > 0:
+        score += 2.0 * float(rep["columns"]["f1"])
+    if rep["doors"]["gt"] > 0:
+        score += 1.0 * float(rep["doors"]["f1"])
+    if rep["windows"]["gt"] > 0:
+        score += 1.0 * float(rep["windows"]["f1"])
+    return score
+
+
+def benchmark_against_rvt_gt(rvt_gt_json_path, auto_manifest_path, wall_tol=0.25, opening_tol=0.65):
+    """
+    Benchmarks an automated Scan2BIM manifest against an extracted Revit `*_rvt_gt.json`.
+    Automatically applies the linked PointCloudInstance rigid transform if present and improves alignment.
+    """
+    with open(rvt_gt_json_path, "r", encoding="utf-8") as f:
+        gt = json.load(f)
+    with open(auto_manifest_path, "r", encoding="utf-8") as f:
+        auto = json.load(f)
+
+    label = os.path.basename(rvt_gt_json_path)
+    best_rep = _benchmark_gt_dict(gt, auto, label, wall_tol=wall_tol, opening_tol=opening_tol)
+    best_rep["alignment_used"] = "identity"
+    best_score = _alignment_score(best_rep)
+
+    for pc in gt.get("point_clouds", []):
+        if pc.get("origin_m") and pc.get("basis_x") and pc.get("basis_y"):
+            tf_auto = _transform_auto_manifest_2d(auto, pc["origin_m"], pc["basis_x"], pc["basis_y"])
+            cand = _benchmark_gt_dict(gt, tf_auto, label, wall_tol=wall_tol, opening_tol=opening_tol)
+            cand_score = _alignment_score(cand)
+            if cand_score > best_score:
+                best_rep = cand
+                best_score = cand_score
+                best_rep["alignment_used"] = f"PointCloudInstance:{pc.get('name', 'linked')}"
+    return best_rep
+
+
+def benchmark_against_ifc(gt_ifc_path, auto_manifest_path, wall_tol=0.25, opening_tol=0.65):
+    """
+    General Scan-to-BIM vs. Ground-Truth IFC evaluator:
+    Computes length-weighted Wall Recall, Wall Precision, Wall F1, Mean Centerline Error (mm),
+    Mean Thickness Error (mm), plus Door, Window, and Column F1 metrics.
+    """
+    gt = extract_ifc_gt_manifest(gt_ifc_path)
+    with open(auto_manifest_path, "r", encoding="utf-8") as f:
+        auto = json.load(f)
+    rep = _benchmark_gt_dict(gt, auto, os.path.basename(gt_ifc_path), wall_tol=wall_tol, opening_tol=opening_tol)
+    rep["gt_ifc"] = os.path.basename(gt_ifc_path)
+    return rep
 
 
 if __name__ == "__main__":

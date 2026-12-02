@@ -387,6 +387,61 @@ class TestCorePipeline(unittest.TestCase):
         finally:
             os.remove(tmp_path)
 
+    def test_rvt_gt_json_priors_and_aligned_benchmark(self):
+        import json
+        from core.benchmark_engine import benchmark_against_rvt_gt
+        from scripts.ingest_ifc_priors import extract_rvt_json_stats
+
+        # GT Revit model aligned to Project North (axis-aligned), with linked PointCloudInstance rotated +90 deg and shifted (+10, +5)
+        rvt_gt = {
+            "project": "TestRVT",
+            "levels": [{"name": "L1", "elevation": 0.0}, {"name": "L2", "elevation": 3.2}],
+            "walls": [
+                {"id": "1", "name": "Ext 8in", "start": [10.0, 5.0], "end": [10.0, 11.0], "base_z": 0.0, "length": 6.0, "thickness": 0.203, "height": 3.2, "is_external": True},
+                {"id": "2", "name": "Int 5in", "start": [10.0, 11.0], "end": [6.0, 11.0], "base_z": 0.0, "length": 4.0, "thickness": 0.127, "height": 3.2, "is_external": False},
+            ],
+            "doors": [{"id": "3", "name": "36x84", "pos": [10.0, 8.0, 0.0], "width": 0.914, "height": 2.134}],
+            "windows": [{"id": "4", "name": "48x60", "pos": [8.0, 11.0, 0.9], "width": 1.219, "height": 1.524, "sill_m": 0.9}],
+            "columns": [],
+            "beams": [],
+            "floors": [{"id": "5", "thickness": 0.15}],
+            "ducts": [{"id": "6", "width": 0.30, "height": 0.20}],
+            "pipes": [{"id": "7", "diameter": 0.05}],
+            "point_clouds": [
+                # Real Revit PointCloudInstance transforms include meters-to-feet scale (~3.28084) in BasisX/BasisY
+                {"name": "linked.rcs", "origin_m": [10.0, 5.0, 0.0], "basis_x": [0.0, 3.28084, 0.0], "basis_y": [-3.28084, 0.0, 0.0]}
+            ],
+        }
+        # Auto manifest in raw point cloud frame (before +90 deg rot & (+10,+5) shift)
+        auto_m = {
+            "project": "TestAuto",
+            "walls": [
+                {"id": "W1", "start": [0.0, 0.0], "end": [6.0, 0.0], "length": 6.0, "thickness": 0.200},
+                {"id": "W2", "start": [6.0, 0.0], "end": [6.0, 4.0], "length": 4.0, "thickness": 0.127},
+            ],
+            "doors": [{"id": "D1", "pos": [3.0, 0.0, 0.0]}],
+            "windows": [{"id": "WIN1", "pos": [6.0, 2.0, 0.9]}],
+            "columns": [],
+        }
+        with tempfile.TemporaryDirectory() as tmpdir:
+            gt_p = os.path.join(tmpdir, "test_rvt_gt.json")
+            au_p = os.path.join(tmpdir, "auto.json")
+            with open(gt_p, "w", encoding="utf-8") as f:
+                json.dump(rvt_gt, f)
+            with open(au_p, "w", encoding="utf-8") as f:
+                json.dump(auto_m, f)
+
+            st = extract_rvt_json_stats(gt_p)
+            self.assertEqual(st["counts"]["walls"], 2)
+            self.assertEqual(len(st["raw"]["mep_duct_dim"]), 1)
+
+            rep = benchmark_against_rvt_gt(gt_p, au_p)
+            self.assertIn("PointCloudInstance", rep["alignment_used"])
+            self.assertGreaterEqual(rep["walls"]["f1"], 0.99)
+            self.assertGreaterEqual(rep["walls_in_gt_scope"]["f1"], 0.99)
+            self.assertEqual(rep["doors"]["f1"], 1.0)
+            self.assertEqual(rep["windows"]["f1"], 1.0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

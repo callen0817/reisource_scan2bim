@@ -299,67 +299,300 @@ def extract_ifc_stats(ifc_path):
     }
 
 
-def ingest_ifc_corpus(ifc_paths, out_json=DEFAULT_OUT, free_space=False):
-    """Ingests multiple ground-truth IFC files and writes aggregated learned priors JSON."""
-    from scripts.process_scan_bundle import _ensure_file_hydrated, free_cloud_cache
+def extract_rvt_json_stats(json_path):
+    """Extracts raw metric architectural/structural/MEP dimensions from an `*_rvt_gt.json` file."""
+    with open(json_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
 
-    per_project = []
-    agg = {
-        k: [] for k in (
-            "wall_thickness_all", "wall_thickness_ext", "wall_thickness_int", "wall_height",
-            "door_width", "door_height", "window_width", "window_height", "window_sill",
-            "column_dim", "beam_width", "beam_depth", "slab_thickness", "story_height",
-            "mep_duct_dim", "mep_pipe_dim",
-        )
+    wall_thk_all, wall_thk_ext, wall_thk_int, wall_heights = [], [], [], []
+    for w in data.get("walls", []):
+        thk = w.get("thickness")
+        if thk and 0.04 <= float(thk) <= 1.00:
+            wall_thk_all.append(float(thk))
+            if w.get("is_external") is True:
+                wall_thk_ext.append(float(thk))
+            elif w.get("is_external") is False:
+                wall_thk_int.append(float(thk))
+        h = w.get("height")
+        if h and 0.40 <= float(h) <= 10.0:
+            wall_heights.append(float(h))
+
+    door_w, door_h = [], []
+    for d in data.get("doors", []):
+        if d.get("width") and 0.45 <= float(d["width"]) <= 3.2:
+            door_w.append(float(d["width"]))
+        if d.get("height") and 1.70 <= float(d["height"]) <= 3.5:
+            door_h.append(float(d["height"]))
+
+    win_w, win_h, win_sill = [], [], []
+    for wi in data.get("windows", []):
+        if wi.get("width") and 0.30 <= float(wi["width"]) <= 5.0:
+            win_w.append(float(wi["width"]))
+        if wi.get("height") and 0.30 <= float(wi["height"]) <= 4.0:
+            win_h.append(float(wi["height"]))
+        if wi.get("sill_m") is not None and 0.0 <= float(wi["sill_m"]) <= 2.2:
+            win_sill.append(float(wi["sill_m"]))
+
+    col_dims = []
+    for c in data.get("columns", []):
+        w, d = c.get("width"), c.get("depth")
+        if w and d and 0.08 <= min(float(w), float(d)) and max(float(w), float(d)) <= 1.8:
+            col_dims.extend([float(w), float(d)])
+
+    beam_w, beam_d = [], []
+    for b in data.get("beams", []):
+        w, d = b.get("width"), b.get("depth")
+        if w and d and 0.05 <= float(w) <= 1.0 and 0.08 <= float(d) <= 1.5:
+            beam_w.append(float(w))
+            beam_d.append(float(d))
+
+    slab_thk = [
+        float(s["thickness"])
+        for s in data.get("floors", [])
+        if s.get("thickness") and 0.04 <= float(s["thickness"]) <= 0.80
+    ]
+
+    elevs = sorted(set(round(float(lv["elevation"]), 3) for lv in data.get("levels", []) if lv.get("elevation") is not None))
+    story_gaps = [elevs[i + 1] - elevs[i] for i in range(len(elevs) - 1) if 2.1 <= (elevs[i + 1] - elevs[i]) <= 6.5]
+
+    duct_dims = []
+    for du in data.get("ducts", []):
+        cand = max(float(du.get("width") or 0.0), float(du.get("height") or 0.0), float(du.get("diameter") or 0.0))
+        if 0.05 <= cand <= 1.50:
+            duct_dims.append(cand)
+
+    pipe_dims = []
+    for pi in data.get("pipes", []):
+        cand = float(pi.get("diameter") or 0.0)
+        if 0.015 <= cand <= 0.80:
+            pipe_dims.append(cand)
+
+    return {
+        "file": os.path.basename(json_path),
+        "path": os.path.abspath(json_path),
+        "schema": "RVT_GT_JSON",
+        "unit_scale_to_m": 1.0,
+        "counts": {
+            "walls": len(data.get("walls", [])),
+            "doors": len(data.get("doors", [])),
+            "windows": len(data.get("windows", [])),
+            "columns": len(data.get("columns", [])),
+            "beams": len(data.get("beams", [])),
+            "slabs": len(data.get("floors", [])),
+            "mep_segments": len(duct_dims) + len(pipe_dims),
+        },
+        "raw": {
+            "wall_thickness_all": wall_thk_all,
+            "wall_thickness_ext": wall_thk_ext,
+            "wall_thickness_int": wall_thk_int,
+            "wall_height": wall_heights,
+            "door_width": door_w,
+            "door_height": door_h,
+            "window_width": win_w,
+            "window_height": win_h,
+            "window_sill": win_sill,
+            "column_dim": col_dims,
+            "beam_width": beam_w,
+            "beam_depth": beam_d,
+            "slab_thickness": slab_thk,
+            "story_height": story_gaps,
+            "mep_duct_dim": duct_dims,
+            "mep_pipe_dim": pipe_dims,
+        },
     }
 
-    for p in ifc_paths:
+
+def _merge_distribution(old_dist, new_vals, bin_width=0.015, min_sep=0.025, top_k=8):
+    """Statistically merges an existing summarized distribution with new raw metric samples."""
+    new_arr = np.asarray(new_vals, dtype=float)
+    n1 = int((old_dist or {}).get("count", 0))
+    n2 = int(len(new_arr))
+    if n1 == 0:
+        return _summarize(new_vals, bin_width=bin_width, min_sep=min_sep, top_k=top_k)
+    if n2 == 0:
+        return dict(old_dist)
+
+    # Reconstruct n1 quantile-faithful samples from old_dist inverse CDF to merge p10/median/p90 accurately
+    qs = np.linspace(0.0, 1.0, max(n1, 2))
+    knots_q = [0.0, 0.10, 0.50, 0.90, 1.0]
+    knots_v = [
+        float(old_dist["min"]),
+        float(old_dist["p10"]),
+        float(old_dist["median"]),
+        float(old_dist["p90"]),
+        float(old_dist["max"]),
+    ]
+    old_synth = np.interp(qs, knots_q, knots_v)
+    merged = np.concatenate([old_synth, new_arr])
+
+    # Preserve both existing and new architectural modes, merging clusters closer than min_sep
+    new_modes = _find_modes(new_arr, bin_width=bin_width, min_separation=min_sep, top_k=top_k)
+    cand_modes = [(m, n1) for m in (old_dist.get("modes") or [])] + [(m, n2) for m in new_modes]
+    cand_modes.sort(key=lambda x: x[1], reverse=True)
+    merged_modes = []
+    for m, _w in cand_modes:
+        if all(abs(m - ex) >= min_sep for ex in merged_modes):
+            merged_modes.append(round(float(m), 3))
+        if len(merged_modes) >= top_k:
+            break
+
+    exact_mean = (n1 * float(old_dist["mean"]) + float(np.sum(new_arr))) / float(n1 + n2)
+    return {
+        "count": n1 + n2,
+        "min": round(min(float(old_dist["min"]), float(np.min(new_arr))), 3),
+        "p10": round(float(np.percentile(merged, 10)), 3),
+        "median": round(float(np.median(merged)), 3),
+        "mean": round(exact_mean, 3),
+        "p90": round(float(np.percentile(merged, 90)), 3),
+        "max": round(max(float(old_dist["max"]), float(np.max(new_arr))), 3),
+        "modes": sorted(merged_modes),
+    }
+
+
+def ingest_ifc_corpus(
+    ifc_paths,
+    out_json=DEFAULT_OUT,
+    free_space=False,
+    rvt_json_paths=None,
+    raw_cache_path=None,
+    merge_existing=False,
+):
+    """Ingests multiple ground-truth IFC and/or extracted RVT GT JSON files into learned priors.
+    If `merge_existing=True` and `out_json` exists, merges new models into the existing corpus
+    without re-hydrating previously ingested cloud IFC files.
+    """
+    from scripts.process_scan_bundle import _ensure_file_hydrated, free_cloud_cache
+
+    keys = (
+        "wall_thickness_all", "wall_thickness_ext", "wall_thickness_int", "wall_height",
+        "door_width", "door_height", "window_width", "window_height", "window_sill",
+        "column_dim", "beam_width", "beam_depth", "slab_thickness", "story_height",
+        "mep_duct_dim", "mep_pipe_dim",
+    )
+
+    existing_corpus = None
+    existing_files = set()
+    if merge_existing and os.path.isfile(out_json):
+        with open(out_json, "r", encoding="utf-8") as ef:
+            existing_corpus = json.load(ef)
+        existing_files = {p.get("file") for p in existing_corpus.get("projects", []) if p.get("file")}
+
+    cached_models = {}
+    if raw_cache_path and os.path.isfile(raw_cache_path):
+        try:
+            with open(raw_cache_path, "r", encoding="utf-8") as cf:
+                cached_models = json.load(cf)
+        except Exception:
+            cached_models = {}
+
+    new_models = {}
+
+    def _record(st):
+        if sum(int(v) for v in st.get("counts", {}).values()) == 0:
+            print(f"  [Skip] Empty template (0 elements): {st['file']}", flush=True)
+            return
+        if merge_existing and st["file"] in existing_files:
+            print(f"  [Skip] Already in corpus: {st['file']}", flush=True)
+            return
+        entry = {
+            "file": st["file"],
+            "schema": st["schema"],
+            "unit_scale_to_m": st["unit_scale_to_m"],
+            "counts": st["counts"],
+            "raw": st["raw"],
+        }
+        cached_models[st["file"]] = entry
+        new_models[st["file"]] = entry
+
+    for p in (ifc_paths or []):
         if not os.path.isfile(p):
+            continue
+        fname = os.path.basename(p)
+        if merge_existing and fname in existing_files:
+            print(f"  [Skip] Already in corpus: {fname}", flush=True)
+            continue
+        if raw_cache_path and fname in cached_models:
+            print(f"Using cached IFC stats: {fname}", flush=True)
             continue
         print(f"Ingesting IFC ground truth: {p}", flush=True)
         try:
             _ensure_file_hydrated(p)
             st = extract_ifc_stats(p)
+            _record(st)
         except Exception as exc:
-            print(f"  [Warn] Skipped {os.path.basename(p)}: {exc}", flush=True)
+            print(f"  [Warn] Skipped {fname}: {exc}", flush=True)
             continue
         finally:
             if free_space:
                 free_cloud_cache(p)
-        for k, vals in st["raw"].items():
-            agg[k].extend(vals)
+
+    for jp in (rvt_json_paths or []):
+        if not os.path.isfile(jp):
+            continue
+        fname = os.path.basename(jp)
+        if merge_existing and fname in existing_files:
+            print(f"  [Skip] Already in corpus: {fname}", flush=True)
+            continue
+        print(f"Ingesting Revit GT JSON: {jp}", flush=True)
+        try:
+            st = extract_rvt_json_stats(jp)
+            _record(st)
+        except Exception as exc:
+            print(f"  [Warn] Skipped {fname}: {exc}", flush=True)
+            continue
+
+    if raw_cache_path:
+        os.makedirs(os.path.dirname(os.path.abspath(raw_cache_path)), exist_ok=True)
+        with open(raw_cache_path, "w", encoding="utf-8") as cf:
+            json.dump(cached_models, cf)
+
+    source_models = new_models if existing_corpus is not None else cached_models
+    per_project = list(existing_corpus.get("projects", [])) if existing_corpus is not None else []
+    agg = {k: [] for k in keys}
+    for st in source_models.values():
+        for k in keys:
+            agg[k].extend(st["raw"].get(k, []))
         per_project.append({
             "file": st["file"],
             "schema": st["schema"],
             "unit_scale_to_m": st["unit_scale_to_m"],
             "counts": st["counts"],
-            "wall_thickness_median_m": round(float(np.median(st["raw"]["wall_thickness_all"])), 3) if st["raw"]["wall_thickness_all"] else None,
-            "door_width_median_m": round(float(np.median(st["raw"]["door_width"])), 3) if st["raw"]["door_width"] else None,
-            "window_width_median_m": round(float(np.median(st["raw"]["window_width"])), 3) if st["raw"]["window_width"] else None,
+            "wall_thickness_median_m": round(float(np.median(st["raw"]["wall_thickness_all"])), 3) if st["raw"].get("wall_thickness_all") else None,
+            "door_width_median_m": round(float(np.median(st["raw"]["door_width"])), 3) if st["raw"].get("door_width") else None,
+            "window_width_median_m": round(float(np.median(st["raw"]["window_width"])), 3) if st["raw"].get("window_width") else None,
         })
+
+    dist_specs = (
+        ("wall_thickness_all_m", "wall_thickness_all", 0.012, 0.025, 10),
+        ("wall_thickness_exterior_m", "wall_thickness_ext", 0.015, 0.03, 6),
+        ("wall_thickness_interior_m", "wall_thickness_int", 0.012, 0.025, 6),
+        ("wall_height_m", "wall_height", 0.08, 0.20, 6),
+        ("door_width_m", "door_width", 0.025, 0.05, 8),
+        ("door_height_m", "door_height", 0.04, 0.08, 5),
+        ("window_width_m", "window_width", 0.05, 0.10, 8),
+        ("window_height_m", "window_height", 0.05, 0.10, 6),
+        ("window_sill_m", "window_sill", 0.05, 0.10, 5),
+        ("column_dim_m", "column_dim", 0.03, 0.06, 6),
+        ("beam_width_m", "beam_width", 0.025, 0.05, 6),
+        ("beam_depth_m", "beam_depth", 0.03, 0.06, 6),
+        ("slab_thickness_m", "slab_thickness", 0.02, 0.04, 5),
+        ("story_height_m", "story_height", 0.10, 0.25, 6),
+        ("mep_duct_dim_m", "mep_duct_dim", 0.025, 0.05, 8),
+        ("mep_pipe_dim_m", "mep_pipe_dim", 0.015, 0.03, 6),
+    )
+    old_dists = (existing_corpus or {}).get("distributions", {})
+    distributions = {}
+    for d_key, raw_key, bw, sep, tk in dist_specs:
+        if existing_corpus is not None:
+            distributions[d_key] = _merge_distribution(old_dists.get(d_key), agg[raw_key], bin_width=bw, min_sep=sep, top_k=tk)
+        else:
+            distributions[d_key] = _summarize(agg[raw_key], bin_width=bw, min_sep=sep, top_k=tk)
 
     corpus = {
         "generated_at": datetime.datetime.now().isoformat(),
         "models_ingested": len(per_project),
         "projects": per_project,
-        "distributions": {
-            "wall_thickness_all_m": _summarize(agg["wall_thickness_all"], bin_width=0.012, min_sep=0.025, top_k=10),
-            "wall_thickness_exterior_m": _summarize(agg["wall_thickness_ext"], bin_width=0.015, min_sep=0.03, top_k=6),
-            "wall_thickness_interior_m": _summarize(agg["wall_thickness_int"], bin_width=0.012, min_sep=0.025, top_k=6),
-            "wall_height_m": _summarize(agg["wall_height"], bin_width=0.08, min_sep=0.20, top_k=6),
-            "door_width_m": _summarize(agg["door_width"], bin_width=0.025, min_sep=0.05, top_k=8),
-            "door_height_m": _summarize(agg["door_height"], bin_width=0.04, min_sep=0.08, top_k=5),
-            "window_width_m": _summarize(agg["window_width"], bin_width=0.05, min_sep=0.10, top_k=8),
-            "window_height_m": _summarize(agg["window_height"], bin_width=0.05, min_sep=0.10, top_k=6),
-            "window_sill_m": _summarize(agg["window_sill"], bin_width=0.05, min_sep=0.10, top_k=5),
-            "column_dim_m": _summarize(agg["column_dim"], bin_width=0.03, min_sep=0.06, top_k=6),
-            "beam_width_m": _summarize(agg["beam_width"], bin_width=0.025, min_sep=0.05, top_k=6),
-            "beam_depth_m": _summarize(agg["beam_depth"], bin_width=0.03, min_sep=0.06, top_k=6),
-            "slab_thickness_m": _summarize(agg["slab_thickness"], bin_width=0.02, min_sep=0.04, top_k=5),
-            "story_height_m": _summarize(agg["story_height"], bin_width=0.10, min_sep=0.25, top_k=6),
-            "mep_duct_dim_m": _summarize(agg["mep_duct_dim"], bin_width=0.025, min_sep=0.05, top_k=8),
-            "mep_pipe_dim_m": _summarize(agg["mep_pipe_dim"], bin_width=0.015, min_sep=0.03, top_k=6),
-        },
+        "distributions": distributions,
     }
 
     os.makedirs(os.path.dirname(os.path.abspath(out_json)), exist_ok=True)
@@ -392,16 +625,32 @@ def discover_gt_ifcs_from_inventory(inv_path):
 def main():
     parser = argparse.ArgumentParser(description="Ingest ground-truth IFC models to learn empirical architectural priors.")
     parser.add_argument("--ifcs", nargs="*", help="Explicit IFC file paths to ingest")
+    parser.add_argument("--rvt-jsons", nargs="*", help="Explicit *_rvt_gt.json file paths to ingest")
+    parser.add_argument("--rvt-dir", help="Directory containing extracted *_rvt_gt.json files")
     parser.add_argument("--from-inventory", default=DEFAULT_INVENTORY, help="Project archive inventory JSON path")
     parser.add_argument("--out", default=DEFAULT_OUT, help="Output learned priors JSON path")
+    parser.add_argument("--raw-cache", help="Optional local cache JSON storing per-model raw measurements for fast incremental merges")
+    parser.add_argument("--merge-existing", action="store_true", help="Merge newly provided IFC/RVT files into existing --out corpus without re-hydrating prior models")
     parser.add_argument("--free-space", action="store_true", help="Safely dehydrate OneDrive/ACCDocs cloud files after ingestion")
     args = parser.parse_args()
 
-    ifc_paths = args.ifcs if args.ifcs else discover_gt_ifcs_from_inventory(args.from_inventory)
-    if not ifc_paths:
-        print("No ground-truth IFC files found.")
+    ifc_paths = args.ifcs if args.ifcs is not None else ([] if args.merge_existing else discover_gt_ifcs_from_inventory(args.from_inventory))
+    rvt_jsons = list(args.rvt_jsons or [])
+    if args.rvt_dir and os.path.isdir(args.rvt_dir):
+        for fn in sorted(os.listdir(args.rvt_dir)):
+            if fn.endswith("_rvt_gt.json"):
+                rvt_jsons.append(os.path.join(args.rvt_dir, fn))
+    if not ifc_paths and not rvt_jsons and not (args.raw_cache and os.path.isfile(args.raw_cache)):
+        print("No ground-truth IFC or RVT JSON files found.")
         return
-    corpus = ingest_ifc_corpus(ifc_paths, out_json=args.out, free_space=args.free_space)
+    corpus = ingest_ifc_corpus(
+        ifc_paths,
+        out_json=args.out,
+        free_space=args.free_space,
+        rvt_json_paths=rvt_jsons,
+        raw_cache_path=args.raw_cache,
+        merge_existing=args.merge_existing,
+    )
     for k, v in corpus["distributions"].items():
         if v.get("count", 0) > 0:
             print(f"  {k:<28s}: n={v['count']:4d} | med={v['median']:.3f}m | p10..p90=[{v['p10']:.3f}, {v['p90']:.3f}] | modes={v['modes']}")
