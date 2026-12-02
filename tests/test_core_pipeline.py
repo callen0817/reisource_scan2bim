@@ -294,6 +294,26 @@ class TestCorePipeline(unittest.TestCase):
         w.add_opening("WIN_1", "Window 1", 2.5, 1.372, 1.5, sill_z=0.72, opening_type="Window")
         self.assertAlmostEqual(w.openings[0]["width"], 1.372, places=3)
 
+    def test_bridge_corner_doorways(self):
+        from core.spatial_extractor import bridge_corner_doorways
+
+        # Wall W1 runs along Y=0 from X=0..4.0, stopping 0.90m short of perpendicular wall W2 at X=4.9
+        w1 = AnalyticalWall("W1", "Wall 1", [0.0, 0.0], [4.0, 0.0], 0.0, 2.74, 0.152, "Interior", exact_as_built=True)
+        w2 = AnalyticalWall("W2", "Wall 2", [4.9, -1.0], [4.9, 3.0], 0.0, 2.74, 0.152, "Interior", exact_as_built=True)
+
+        # Synthetic vertical-normal header points spanning X=4.0..4.9, Z=2.10..2.65
+        rng = np.random.default_rng(7)
+        xs = rng.uniform(4.02, 4.88, size=120)
+        ys = rng.normal(0.0, 0.02, size=120)
+        zs = rng.uniform(2.10, 2.62, size=120)
+        hdr_xyz = np.column_stack([xs, ys, zs])
+        hdr_nor = np.tile([0.0, 1.0, 0.0], (len(hdr_xyz), 1))
+
+        bridge_corner_doorways([w1, w2], hdr_xyz, hdr_nor, floor_z=0.0, ceiling_z=2.74, exact_as_built=True)
+        self.assertAlmostEqual(w1.length, 4.9, delta=0.05)
+        self.assertEqual(len(w1.openings), 1)
+        self.assertEqual(w1.openings[0]["type"], "Door")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

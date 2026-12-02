@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 reisource_scan2bim — Native Autodesk Revit 2024–2027 Automation Generator
-Generated: 2026-12-01T15:31:26.974913
+Generated: 2026-12-02T04:06:48.192595
 Project: AV_ScanAR_Test Scan-to-BIM Model
 """
 
@@ -1396,7 +1396,7 @@ MANIFEST_DATA = json.loads(r'''{
     "bundle_path": "C:\\Users\\ChristopherAllen\\OneDrive - Reisource\\_INTERNAL\\AV scanAR_Data Sync",
     "datasets_count": 1,
     "total_panoramas": 8,
-    "index_json": "data\\av_scanar_test_navvis_index.json"
+    "index_json": "C:\\Users\\ChristopherAllen\\OneDrive - Reisource\\Desktop\\AIs2b\\data\\av_scanar_test_navvis_index.json"
   }
 }''')
 

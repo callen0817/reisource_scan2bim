@@ -985,6 +985,132 @@ def merge_collinear_walls_and_extract_doors(
     return merged_list
 
 
+def bridge_corner_doorways(
+    walls,
+    story_xyz,
+    story_normals,
+    floor_z,
+    ceiling_z,
+    min_door_gap=0.68,
+    max_door_gap=1.30,
+    exact_as_built=True,
+):
+    """
+    Header-verified corner-adjacent doorway solver:
+    Many architectural doorways sit directly adjacent to a perpendicular wall (L/T corner)
+    rather than between two collinear segments. When a wall terminates 0.68m..1.30m short
+    of a perpendicular wall AND the point cloud contains vertical-normal header points
+    in [floor_z + 1.95m, ceiling_z - 0.10m] spanning the gap with an open walkthrough void
+    below, extends the wall to close the room loop and punches a native Door opening.
+    """
+    story_h = ceiling_z - floor_z
+    if len(walls) < 2 or story_h < 2.10 or len(story_xyz) < 100:
+        return walls
+
+    # Strict vertical-normal header points strictly below ceiling slab
+    z = story_xyz[:, 2]
+    hdr_mask = (z >= floor_z + 1.95) & (z <= ceiling_z - 0.08)
+    if story_normals is not None and len(story_normals) == len(story_xyz):
+        hdr_mask &= np.abs(story_normals[:, 2]) < 0.30
+    hdr_xyz = story_xyz[hdr_mask]
+    if len(hdr_xyz) < 10:
+        return walls
+
+    mid_mask = (z >= floor_z + 0.30) & (z <= floor_z + 1.75)
+    mid_xy = story_xyz[mid_mask, :2]
+
+    for i, w1 in enumerate(walls):
+        if w1.length < 0.40:
+            continue
+        d1 = w1.direction
+        n1 = w1.normal
+        band = w1.thickness * 0.5 + 0.12
+
+        for is_start in (True, False):
+            ep = w1.start if is_start else w1.end
+            out_dir = -d1 if is_start else d1
+
+            best_inter = None
+            best_gap = max_door_gap + 1.0
+            for j, w2 in enumerate(walls):
+                if i == j or w2.length < 0.35:
+                    continue
+                d2 = w2.direction
+                # Require nearly perpendicular host corner wall
+                if abs(float(np.dot(d1, d2))) > 0.35:
+                    continue
+                det = out_dir[0] * (-d2[1]) - out_dir[1] * (-d2[0])
+                if abs(det) < 1e-6:
+                    continue
+                rhs = w2.start - ep
+                t_ext = (rhs[0] * (-d2[1]) - rhs[1] * (-d2[0])) / det
+                s_on_w2 = (out_dir[0] * rhs[1] - out_dir[1] * rhs[0]) / det
+                if not (min_door_gap <= t_ext <= max_door_gap):
+                    continue
+                if not (-0.15 <= s_on_w2 <= w2.length + 0.15):
+                    continue
+                if t_ext < best_gap:
+                    best_gap = t_ext
+                    best_inter = ep + t_ext * out_dir
+
+            if best_inter is None:
+                continue
+
+            # Verify vertical-normal header points span the doorway gap
+            rel_h = hdr_xyz[:, :2] - ep[None, :]
+            uh = rel_h @ out_dir
+            ph = np.abs(rel_h @ n1)
+            in_hdr = (uh >= 0.05) & (uh <= best_gap - 0.05) & (ph <= band)
+            n_hdr = int(np.count_nonzero(in_hdr))
+            if n_hdr < 6:
+                continue
+
+            # Check header coverage across the gap (at least 50% of 15cm bins populated)
+            n_bins = max(3, int(math.floor(best_gap / 0.15)))
+            h_bins = np.clip((uh[in_hdr] / (best_gap / n_bins)).astype(int), 0, n_bins - 1)
+            if len(np.unique(h_bins)) / float(n_bins) < 0.50:
+                continue
+
+            # Verify open walkthrough void in mid-height band (not a solid wall/cabinet)
+            if len(mid_xy) > 0:
+                rel_m = mid_xy - ep[None, :]
+                um = rel_m @ out_dir
+                pm = np.abs(rel_m @ n1)
+                in_mid = (um >= 0.12) & (um <= best_gap - 0.12) & (pm <= w1.thickness * 0.5 + 0.06)
+                m_bins = np.clip((um[in_mid] / (best_gap / n_bins)).astype(int), 0, n_bins - 1) if np.any(in_mid) else np.array([], dtype=int)
+                if len(np.unique(m_bins)) / float(n_bins) > 0.45:
+                    continue
+
+            # Measure door head height directly from header points
+            meas_head = float(np.percentile(hdr_xyz[in_hdr, 2], 10))
+            door_h = float(np.clip(meas_head - floor_z, 1.95, min(2.45, story_h - 0.08)))
+            door_w = round(best_gap - 0.06, 3) if exact_as_built else snap_to_catalog(best_gap - 0.06, STANDARD_DOOR_WIDTHS, tolerance=0.14)
+            door_w = max(0.65, min(door_w, best_gap - 0.02))
+
+            if is_start:
+                w1.start = best_inter.copy()
+                for op in w1.openings:
+                    op["offset"] = round(float(op["offset"]) + best_gap, 3)
+                door_offset = round(0.5 * best_gap, 3)
+            else:
+                old_len = w1.length
+                w1.end = best_inter.copy()
+                door_offset = round(old_len + 0.5 * best_gap, 3)
+
+            op_idx = len(w1.openings) + 1
+            w1.add_opening(
+                opening_id=f"OP_{w1.wall_id}_C{op_idx}",
+                name=f"Corner Door {w1.wall_id}_{op_idx}",
+                offset_from_start=door_offset,
+                width=door_w,
+                height=round(door_h, 3),
+                sill_z=floor_z,
+                opening_type="Door",
+            )
+
+    return walls
+
+
 def _snap_wall_endpoints(walls_bac, tol=0.35):
     """Snaps wall endpoints to nearby perpendicular/angled wall intersections (L-corners & T-junctions)."""
     for i, w1 in enumerate(walls_bac):
@@ -1838,6 +1964,9 @@ class SpatialBIMExtractor:
             )
             walls = merge_collinear_walls_and_extract_doors(
                 walls, st_xyz, floor_z, ceiling_z, exact_as_built=self.exact_as_built
+            )
+            walls = bridge_corner_doorways(
+                walls, st_xyz, st_nor, floor_z, ceiling_z, exact_as_built=self.exact_as_built
             )
             # Re-run 2D opening detection on merged walls so newly continuous walls get window/door checks
             for w in walls:
