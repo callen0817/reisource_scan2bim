@@ -368,6 +368,25 @@ class TestCorePipeline(unittest.TestCase):
         self.assertGreaterEqual(len(low_walls), 1)
         self.assertAlmostEqual(low_walls[0]["height"], 1.15, delta=0.12)
 
+    def test_mep_priors_and_cloud_cache_safety(self):
+        from core.learned_architectural_priors import get_mep_priors
+        from scripts.process_scan_bundle import free_cloud_cache
+
+        mp = get_mep_priors()
+        self.assertGreater(mp["duct_dim_median"], 0.0)
+        self.assertGreater(len(mp["duct_dim_modes"]), 0)
+
+        # free_cloud_cache MUST NOT delete or modify regular local temp files
+        with tempfile.NamedTemporaryFile(delete=False) as tf:
+            tf.write(b"scan2bim-local-test")
+            tmp_path = tf.name
+        try:
+            res = free_cloud_cache(tmp_path)
+            self.assertFalse(res)
+            self.assertTrue(os.path.isfile(tmp_path))
+        finally:
+            os.remove(tmp_path)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

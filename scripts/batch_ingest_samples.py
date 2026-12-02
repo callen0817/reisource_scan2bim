@@ -19,10 +19,10 @@ if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
 from core.benchmark_engine import evaluate_manifest_qa
-from scripts.process_scan_bundle import run_scan_pipeline
+from scripts.process_scan_bundle import free_cloud_cache, run_scan_pipeline
 
 
-def run_batch_ingestion(projects, out_dir=None, voxel_size=0.05, refresh_priors=False):
+def run_batch_ingestion(projects, out_dir=None, voxel_size=0.05, refresh_priors=False, free_space=False):
     """
     projects: list of dicts with keys: name, e57, optional bundle
     """
@@ -46,13 +46,18 @@ def run_batch_ingestion(projects, out_dir=None, voxel_size=0.05, refresh_priors=
             print(f"[Skip] Missing scan: {name} -> {e57}")
             continue
         t0 = time.time()
-        manifest_path = run_scan_pipeline(
-            e57_path=e57,
-            bundle_path=bundle,
-            project_name=name,
-            out_dir=out_dir,
-            voxel_size=voxel_size,
-        )
+        try:
+            manifest_path = run_scan_pipeline(
+                e57_path=e57,
+                bundle_path=bundle,
+                project_name=name,
+                out_dir=out_dir,
+                voxel_size=voxel_size,
+            )
+        finally:
+            if free_space:
+                if free_cloud_cache(e57):
+                    print(f"      Freed local cloud cache (kept intact in cloud): {os.path.basename(e57)}")
         with open(manifest_path, "r", encoding="utf-8") as f:
             manifest = json.load(f)
         qa = evaluate_manifest_qa(manifest)
@@ -78,6 +83,7 @@ def main():
     parser.add_argument("--out-dir", default=os.path.join(REPO_ROOT, "data"), help="Output directory")
     parser.add_argument("--voxel-size", type=float, default=0.05)
     parser.add_argument("--refresh-priors", action="store_true", help="Re-ingest IFC ground-truth priors first")
+    parser.add_argument("--free-space", action="store_true", help="Safely dehydrate OneDrive/ACCDocs cloud files after ingestion")
     args = parser.parse_args()
 
     if args.config:
@@ -100,7 +106,7 @@ def main():
             },
         ]
 
-    run_batch_ingestion(projects, out_dir=args.out_dir, voxel_size=args.voxel_size, refresh_priors=args.refresh_priors)
+    run_batch_ingestion(projects, out_dir=args.out_dir, voxel_size=args.voxel_size, refresh_priors=args.refresh_priors, free_space=args.free_space)
 
 
 if __name__ == "__main__":

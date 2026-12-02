@@ -177,3 +177,28 @@ def get_beam_priors(corpus_path=DEFAULT_CORPUS_PATH):
         defaults["depth_min"] = max(0.08, round(float(bd["p10"]) - 0.04, 3))
         defaults["depth_max"] = min(0.70, max(0.48, round(float(bd["p90"]) * 2.0, 3)))
     return defaults
+
+
+def get_mep_priors(corpus_path=DEFAULT_CORPUS_PATH):
+    """Returns empirical MEP duct & pipe diameter/width priors (in meters) from ingested IFCs."""
+    defaults = {
+        "duct_dim_median": 0.30,
+        "duct_dim_modes": [0.15, 0.20, 0.25, 0.30, 0.40, 0.50],
+        "pipe_dim_median": 0.05,
+        "pipe_dim_modes": [0.025, 0.050, 0.075, 0.100, 0.150],
+    }
+    corpus = load_learned_corpus(corpus_path)
+    if not corpus:
+        return defaults
+    dist = corpus.get("distributions", {})
+    dd = dist.get("mep_duct_dim_m", {})
+    pd = dist.get("mep_pipe_dim_m", {})
+    if dd.get("count", 0) >= 5:
+        defaults["duct_dim_median"] = round(float(dd["median"]), 3)
+        if dd.get("modes"):
+            defaults["duct_dim_modes"] = dd["modes"]
+    if pd.get("count", 0) >= 5:
+        defaults["pipe_dim_median"] = round(float(pd["median"]), 3)
+        if pd.get("modes"):
+            defaults["pipe_dim_modes"] = pd["modes"]
+    return defaults

@@ -53,8 +53,9 @@ def find_e57_in_directory(search_dir, hint="2525"):
 
 def _ensure_file_hydrated(path):
     """
-    On Windows OneDrive Files On-Demand, C++ libraries (libe57) can fail with ErrorReadFailed
-    on unhydrated cloud-only placeholders (FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS = 0x400000).
+    On Windows OneDrive / Desktop Connector Files On-Demand, C++ libraries (libe57) can
+    fail with ErrorReadFailed on unhydrated cloud-only placeholders
+    (FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS = 0x400000).
     Triggering a sequential Python read hydrates the file cleanly before libe57 opens it.
     """
     if os.name != "nt" or not os.path.isfile(path):
@@ -63,12 +64,41 @@ def _ensure_file_hydrated(path):
         import ctypes
         attrs = ctypes.windll.kernel32.GetFileAttributesW(str(path))
         if attrs != -1 and (attrs & 0x400000):
-            print(f"      Hydrating OneDrive cloud file before E57 read: {os.path.basename(path)}...", flush=True)
+            print(f"      Hydrating cloud file before read: {os.path.basename(path)}...", flush=True)
             with open(path, "rb") as fh:
-                while fh.read(8 * 1024 * 1024):
+                while fh.read(4 * 1024 * 1024):
                     pass
     except Exception:
         pass
+
+
+def free_cloud_cache(path):
+    """
+    Safely frees local disk space for a OneDrive or Autodesk Desktop Connector cloud-backed
+    file using Windows Cloud Files attributes (`attrib +U -P`), converting it back to an
+    online-only placeholder WITHOUT deleting the file from OneDrive/ACC cloud.
+    Only operates on reparse-point cloud files (never deletes local-only files).
+    """
+    if os.name != "nt" or not path or not os.path.isfile(path):
+        return False
+    try:
+        import ctypes
+        import gc
+        import subprocess
+        gc.collect()
+        attrs = ctypes.windll.kernel32.GetFileAttributesW(str(path))
+        # FILE_ATTRIBUTE_REPARSE_POINT = 0x400 (cloud placeholder / sync root)
+        if attrs != -1 and (attrs & 0x400):
+            res = subprocess.run(
+                ["attrib", "+U", "-P", os.path.abspath(path)],
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+            return res.returncode == 0
+    except Exception:
+        pass
+    return False
 
 
 def load_point_cloud(cloud_path, max_points=6_000_000, voxel_size=0.04):

@@ -25,6 +25,8 @@ import ifcopenshell.util.placement
 import ifcopenshell.util.unit
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if REPO_ROOT not in sys.path:
+    sys.path.insert(0, REPO_ROOT)
 DEFAULT_OUT = os.path.join(REPO_ROOT, "data", "learned_priors_corpus.json")
 DEFAULT_INVENTORY = os.path.join(REPO_ROOT, "data", "project_archive_inventory.json")
 
@@ -248,6 +250,20 @@ def extract_ifc_stats(ifc_path):
             if 0.04 <= dz <= 0.80:
                 slab_thk.append(dz)
 
+    # MEP Ducts & Pipes (for runs_engine priors)
+    duct_dims, pipe_dims = [], []
+    for cls_name, bucket in (("IfcDuctSegment", duct_dims), ("IfcFlowSegment", duct_dims), ("IfcPipeSegment", pipe_dims)):
+        try:
+            for seg in model.by_type(cls_name):
+                dims = _extract_profile_dims(seg, scale)
+                if dims is not None:
+                    a, b, _ = dims
+                    d_min, d_max = min(a, b), max(a, b)
+                    if 0.015 <= d_min and d_max <= 1.50:
+                        bucket.append(round(d_max, 3))
+        except Exception:
+            pass
+
     return {
         "file": os.path.basename(ifc_path),
         "path": os.path.abspath(ifc_path),
@@ -260,6 +276,7 @@ def extract_ifc_stats(ifc_path):
             "columns": len(model.by_type("IfcColumn")),
             "beams": len(model.by_type("IfcBeam")),
             "slabs": len(model.by_type("IfcSlab")),
+            "mep_segments": len(duct_dims) + len(pipe_dims),
         },
         "raw": {
             "wall_thickness_all": wall_thk_all,
@@ -276,26 +293,39 @@ def extract_ifc_stats(ifc_path):
             "beam_depth": beam_d,
             "slab_thickness": slab_thk,
             "story_height": story_gaps,
+            "mep_duct_dim": duct_dims,
+            "mep_pipe_dim": pipe_dims,
         },
     }
 
 
-def ingest_ifc_corpus(ifc_paths, out_json=DEFAULT_OUT):
+def ingest_ifc_corpus(ifc_paths, out_json=DEFAULT_OUT, free_space=False):
     """Ingests multiple ground-truth IFC files and writes aggregated learned priors JSON."""
+    from scripts.process_scan_bundle import _ensure_file_hydrated, free_cloud_cache
+
     per_project = []
     agg = {
         k: [] for k in (
             "wall_thickness_all", "wall_thickness_ext", "wall_thickness_int", "wall_height",
             "door_width", "door_height", "window_width", "window_height", "window_sill",
             "column_dim", "beam_width", "beam_depth", "slab_thickness", "story_height",
+            "mep_duct_dim", "mep_pipe_dim",
         )
     }
 
     for p in ifc_paths:
         if not os.path.isfile(p):
             continue
-        print(f"Ingesting IFC ground truth: {p}")
-        st = extract_ifc_stats(p)
+        print(f"Ingesting IFC ground truth: {p}", flush=True)
+        try:
+            _ensure_file_hydrated(p)
+            st = extract_ifc_stats(p)
+        except Exception as exc:
+            print(f"  [Warn] Skipped {os.path.basename(p)}: {exc}", flush=True)
+            continue
+        finally:
+            if free_space:
+                free_cloud_cache(p)
         for k, vals in st["raw"].items():
             agg[k].extend(vals)
         per_project.append({
@@ -327,6 +357,8 @@ def ingest_ifc_corpus(ifc_paths, out_json=DEFAULT_OUT):
             "beam_depth_m": _summarize(agg["beam_depth"], bin_width=0.03, min_sep=0.06, top_k=6),
             "slab_thickness_m": _summarize(agg["slab_thickness"], bin_width=0.02, min_sep=0.04, top_k=5),
             "story_height_m": _summarize(agg["story_height"], bin_width=0.10, min_sep=0.25, top_k=6),
+            "mep_duct_dim_m": _summarize(agg["mep_duct_dim"], bin_width=0.025, min_sep=0.05, top_k=8),
+            "mep_pipe_dim_m": _summarize(agg["mep_pipe_dim"], bin_width=0.015, min_sep=0.03, top_k=6),
         },
     }
 
@@ -362,13 +394,14 @@ def main():
     parser.add_argument("--ifcs", nargs="*", help="Explicit IFC file paths to ingest")
     parser.add_argument("--from-inventory", default=DEFAULT_INVENTORY, help="Project archive inventory JSON path")
     parser.add_argument("--out", default=DEFAULT_OUT, help="Output learned priors JSON path")
+    parser.add_argument("--free-space", action="store_true", help="Safely dehydrate OneDrive/ACCDocs cloud files after ingestion")
     args = parser.parse_args()
 
     ifc_paths = args.ifcs if args.ifcs else discover_gt_ifcs_from_inventory(args.from_inventory)
     if not ifc_paths:
         print("No ground-truth IFC files found.")
         return
-    corpus = ingest_ifc_corpus(ifc_paths, out_json=args.out)
+    corpus = ingest_ifc_corpus(ifc_paths, out_json=args.out, free_space=args.free_space)
     for k, v in corpus["distributions"].items():
         if v.get("count", 0) > 0:
             print(f"  {k:<28s}: n={v['count']:4d} | med={v['median']:.3f}m | p10..p90=[{v['p10']:.3f}, {v['p90']:.3f}] | modes={v['modes']}")
