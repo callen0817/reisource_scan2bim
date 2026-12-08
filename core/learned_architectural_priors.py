@@ -161,6 +161,27 @@ def get_window_priors(corpus_path=DEFAULT_CORPUS_PATH):
     return defaults
 
 
+def get_column_priors(corpus_path=DEFAULT_CORPUS_PATH):
+    """Returns empirical structural column cross-section bounds & modes (in meters) from ingested corpus."""
+    defaults = {
+        "dim_min": 0.095,
+        "dim_median": 0.25,
+        "dim_max": 1.35,
+        "modes": [0.102, 0.200, 0.260, 0.355, 0.600, 0.700],
+    }
+    corpus = load_learned_corpus(corpus_path)
+    if not corpus:
+        return defaults
+    cd = corpus.get("distributions", {}).get("column_dim_m", {})
+    if cd.get("count", 0) >= 10:
+        defaults["dim_min"] = max(0.09, round(float(cd["p10"]) - 0.01, 3))
+        defaults["dim_median"] = round(float(cd["median"]), 3)
+        defaults["dim_max"] = min(1.50, max(1.20, round(float(cd["p90"]) * 1.5, 3)))
+        if cd.get("modes"):
+            defaults["modes"] = cd["modes"]
+    return defaults
+
+
 def get_beam_priors(corpus_path=DEFAULT_CORPUS_PATH):
     """Returns empirical structural beam cross-section bounds (in meters)."""
     defaults = {"width_min": 0.07, "width_max": 0.52, "depth_min": 0.10, "depth_max": 0.68}

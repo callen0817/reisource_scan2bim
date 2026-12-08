@@ -414,28 +414,50 @@ def export_ifc(manifest_path=DEFAULT_MANIFEST_PATH, out_ifc_path=DEFAULT_OUT_IFC
         attach_pset_and_classification(model, c_elem, tax_key, classification_entity=omniclass)
         _register_elem(c_elem, cust)
 
-    # 8. Legacy Linear MEP Runs & Framing
-    for run in manifest.get("linear_runs", []):
+    # 8. MEP & Structural Linear Runs + Fittings (IfcDuctSegment, IfcPipeSegment, IfcBeam)
+    all_runs = list(manifest.get("linear_runs", [])) + list(manifest.get("mep_runs", []))
+    for run in all_runs:
         sx, sy, sz = run["start"]
         ex, ey, ez = run["end"]
-        length = math.hypot(ex - sx, ey - sy)
-        rw = run.get("width", 0.15)
-        rh = run.get("height", 0.10)
+        length = math.sqrt((ex - sx) ** 2 + (ey - sy) ** 2 + (ez - sz) ** 2)
+        if length < 1e-4:
+            continue
+        rw = float(run.get("width", 0.15))
+        rh = float(run.get("height", 0.10))
         cx, cy, cz = 0.5 * (sx + ex), 0.5 * (sy + ey), 0.5 * (sz + ez)
-        ux = (ex - sx) / length if length > 1e-4 else 1.0
-        uy = (ey - sy) / length if length > 1e-4 else 0.0
+        plan_l = math.hypot(ex - sx, ey - sy)
+        ux = (ex - sx) / plan_l if plan_l > 1e-4 else 1.0
+        uy = (ey - sy) / plan_l if plan_l > 1e-4 else 0.0
+        cat = str(run.get("category", "beam")).lower()
         solid = make_solid_box(model, length, rw, rh, 0.0, 0.0, 0.0)
-        if run["category"] == "duct":
+        if cat == "pipe":
+            elem = ifcopenshell.api.run("root.create_entity", model, ifc_class="IfcPipeSegment", name=run["name"], predefined_type="RIGIDSEGMENT")
+            elem.ObjectPlacement = create_local_placement(model, cx, cy, cz, x_axis=(ux, uy, 0.0))
+            elem.Representation = create_shape(model, body, solid)
+            add_surface_style(model, solid, "MEP_Pipe_Copper_Steel", 0.65, 0.42, 0.28, _cache=style_cache)
+        elif cat == "duct":
             elem = ifcopenshell.api.run("root.create_entity", model, ifc_class="IfcDuctSegment", name=run["name"], predefined_type="RIGIDSEGMENT")
             elem.ObjectPlacement = create_local_placement(model, cx, cy, cz, x_axis=(ux, uy, 0.0))
             elem.Representation = create_shape(model, body, solid)
-            add_surface_style(model, solid, "Slot_Diffuser_Matte_White", 0.90, 0.90, 0.92, _cache=style_cache)
+            add_surface_style(model, solid, "MEP_Duct_Galvanized", 0.78, 0.80, 0.84, _cache=style_cache)
         else:
             elem = ifcopenshell.api.run("root.create_entity", model, ifc_class="IfcBeam", name=run["name"], predefined_type="BEAM")
             elem.ObjectPlacement = create_local_placement(model, cx, cy, cz, x_axis=(ux, uy, 0.0))
             elem.Representation = create_shape(model, body, solid)
             add_surface_style(model, solid, "Structural_Steel_Primer", 0.45, 0.48, 0.52, _cache=style_cache)
         _register_elem(elem, run)
+
+    for fit in manifest.get("mep_fittings", []):
+        lx, ly, lz = fit["location"]
+        fw = max(0.05, float(fit.get("width", 0.15)))
+        fh = max(0.05, float(fit.get("height", 0.15)))
+        f_cls = fit.get("ifc_class", "IfcDuctFitting")
+        f_elem = ifcopenshell.api.run("root.create_entity", model, ifc_class=f_cls, name=fit["name"], predefined_type="BEND")
+        f_elem.ObjectPlacement = create_local_placement(model, lx, ly, lz)
+        f_solid = make_solid_box(model, fw, fw, fh, 0.0, 0.0, 0.0)
+        f_elem.Representation = create_shape(model, body, f_solid)
+        add_surface_style(model, f_solid, "MEP_Fitting_Steel", 0.70, 0.72, 0.76, _cache=style_cache)
+        _register_elem(f_elem, fit)
 
     # 9. Furniture & Equipment
     for furn in manifest.get("furniture_and_equipment", []):

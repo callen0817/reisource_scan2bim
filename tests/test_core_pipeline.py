@@ -521,6 +521,44 @@ class TestCorePipeline(unittest.TestCase):
         self.assertAlmostEqual(wins[0]["offset"], 1.90, delta=0.15)
         self.assertAlmostEqual(wins[0]["sill_z"], 0.85, delta=0.15)
 
+    def test_mep_run_extraction_and_column_priors(self):
+        from core.learned_architectural_priors import get_column_priors
+        from core.runs_engine import extract_mep_runs
+
+        cp = get_column_priors()
+        self.assertLessEqual(cp["dim_min"], 0.11)
+        self.assertGreaterEqual(cp["dim_max"], 1.20)
+
+        # Synthetic overhead L-shaped 100mm pipe run in ceiling zone (Z=2.65m) -> 2 pipe segments + 1 bend fitting
+        rng = np.random.default_rng(77)
+        # Segment 1: X in [1.0, 4.0], Y=2.0, Z=2.65, radius=0.05m
+        n1 = 400
+        th1 = rng.uniform(0, 2 * np.pi, n1)
+        x1 = rng.uniform(1.0, 4.0, n1)
+        p1 = np.column_stack([x1, 2.0 + 0.05 * np.cos(th1), 2.65 + 0.05 * np.sin(th1)])
+        # Segment 2 (offset by 0.25m so DBSCAN separates them into 2 connected runs meeting near (4.0, 2.0, 2.65)):
+        n2 = 400
+        th2 = rng.uniform(0, 2 * np.pi, n2)
+        y2 = rng.uniform(2.15, 5.0, n2)
+        p2 = np.column_stack([4.0 + 0.05 * np.cos(th2), y2, 2.65 + 0.05 * np.sin(th2)])
+        # Overhead rectangular 350x250mm HVAC duct at X=1.5, Y in [1.0, 4.5], Z=2.75
+        n3 = 600
+        yd = rng.uniform(1.0, 4.5, n3)
+        xd = 1.5 + rng.uniform(-0.175, 0.175, n3)
+        zd = 2.75 + rng.uniform(-0.125, 0.125, n3)
+        p3 = np.column_stack([xd, yd, zd])
+
+        xyz = np.vstack([p1, p2, p3])
+        nor = np.zeros_like(xyz)
+        runs, fits = extract_mep_runs(
+            xyz, nor, walls=[], columns=[], beams=[],
+            floor_z=0.0, ceiling_z=3.0, next_floor_z=3.3,
+        )
+        cats = {r["category"] for r in runs}
+        self.assertIn("pipe", cats)
+        self.assertIn("duct", cats)
+        self.assertGreaterEqual(len(runs), 2)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -16,8 +16,9 @@ from collections import deque
 import math
 import numpy as np
 
-from .learned_architectural_priors import get_beam_priors, get_window_priors
+from .learned_architectural_priors import get_beam_priors, get_column_priors, get_window_priors
 from .pretrained_segmentation import PretrainedSegmenter
+from .runs_engine import extract_mep_runs
 from .walls_engine import (
     AnalyticalWall,
     STANDARD_DOOR_WIDTHS,
@@ -1381,10 +1382,11 @@ def extract_structural_columns(
     if len(rem_xyz) < 35:
         return []
 
+    col_priors = get_column_priors()
     import open3d as o3d
     pcd = o3d.geometry.PointCloud()
     pcd.points = o3d.utility.Vector3dVector(rem_xyz)
-    labels = np.asarray(pcd.cluster_dbscan(eps=0.16, min_points=25, print_progress=False))
+    labels = np.asarray(pcd.cluster_dbscan(eps=0.14, min_points=18, print_progress=False))
     max_lbl = int(labels.max()) if len(labels) > 0 else -1
     if max_lbl < 0:
         return []
@@ -1392,25 +1394,25 @@ def extract_structural_columns(
     columns = []
     for lbl in range(max_lbl + 1):
         pts = rem_xyz[labels == lbl]
-        if len(pts) < 35:
+        if len(pts) < 22:
             continue
 
         z_lo, z_hi = float(np.percentile(pts[:, 2], 2)), float(np.percentile(pts[:, 2], 98))
         z_span = z_hi - z_lo
-        if z_span < 0.62 * story_h:
+        if z_span < 0.48 * story_h:
             continue
 
         # Check continuous vertical shaft occupancy (rejects isolated clutter)
         n_zbins = max(4, int(story_h / 0.25))
         iz = np.clip(((pts[:, 2] - floor_z) / 0.25).astype(int), 0, n_zbins - 1)
-        if len(np.unique(iz)) / float(n_zbins) < 0.55:
+        if len(np.unique(iz)) / float(n_zbins) < 0.46:
             continue
 
         xy_bac = _rot2d(pts[:, :2], -dominant_angle)
         x0, x1 = float(np.percentile(xy_bac[:, 0], 3)), float(np.percentile(xy_bac[:, 0], 97))
         y0, y1 = float(np.percentile(xy_bac[:, 1], 3)), float(np.percentile(xy_bac[:, 1], 97))
         dx, dy = x1 - x0, y1 - y0
-        if not (0.15 <= dx <= 1.25 and 0.15 <= dy <= 1.25):
+        if not (col_priors["dim_min"] <= dx <= col_priors["dim_max"] and col_priors["dim_min"] <= dy <= col_priors["dim_max"]):
             continue
         if max(dx, dy) / max(min(dx, dy), 1e-6) > 2.8:
             continue
@@ -1935,6 +1937,8 @@ class SpatialBIMExtractor:
         wall_dicts = []
         columns = []
         beams = []
+        mep_runs = []
+        mep_fittings = []
         custom_elements = []
         doors = []
         windows = []
@@ -2100,6 +2104,21 @@ class SpatialBIMExtractor:
             )
             beams.extend(st_beams)
 
+            # 5a. Overhead/Plenum MEP Duct & Pipe Runs + Fittings (calibrated by 40k+ MEP priors)
+            st_mep_runs, st_mep_fits = extract_mep_runs(
+                st_xyz, st_nor, walls, st_cols, st_beams,
+                floor_z=floor_z,
+                ceiling_z=ceiling_z,
+                next_floor_z=next_floor_z,
+                dominant_angle=dominant_angle,
+                level_id=lvl_id,
+                level_name=lvl_name,
+                run_id_offset=len(mep_runs),
+                exact_as_built=self.exact_as_built,
+            )
+            mep_runs.extend(st_mep_runs)
+            mep_fittings.extend(st_mep_fits)
+
             # 5b. Non-Wall Interior Custom Elements (Casework, Furniture, Equipment)
             st_custom = extract_custom_elements(
                 st_xyz, walls, st_cols, st_beams,
@@ -2156,6 +2175,8 @@ class SpatialBIMExtractor:
             "walls": wall_dicts,
             "columns": columns,
             "beams": beams,
+            "mep_runs": mep_runs,
+            "mep_fittings": mep_fittings,
             "custom_elements": custom_elements,
             "doors": doors,
             "windows": windows,

@@ -33,12 +33,12 @@ from core.spatial_extractor import SpatialBIMExtractor
 
 
 def find_e57_in_directory(search_dir, hint="2525"):
-    """Finds a matching .e57/.las/.laz/.ply file in search_dir."""
+    """Finds a matching .e57/.las/.laz/.rcp/.rcs/.ply/.npz file in search_dir."""
     if os.path.isfile(search_dir):
         return search_dir
     if not os.path.isdir(search_dir):
         return None
-    exts = ("*.e57", "*.E57", "*.las", "*.laz", "*.ply", "*.npz")
+    exts = ("*.e57", "*.E57", "*.las", "*.laz", "*.rcp", "*.rcs", "*.ply", "*.npz")
     candidates = []
     for ext in exts:
         candidates.extend(glob.glob(os.path.join(search_dir, ext)))
@@ -103,6 +103,67 @@ def free_cloud_cache(path):
     except Exception:
         pass
     return False
+
+
+def _load_recap_via_revit(rcp_path, max_points=3_000_000, revit_year="2027", timeout_sec=360):
+    """
+    Reads an Autodesk ReCap `.rcp` or `.rcs` point cloud directly into metric (N, 3) float64
+    `xyz` and optional normalized `rgb` arrays via Revit's native PointCloudEngine API
+    (`scripts/extract_rcp_points_pyrevit.py`), avoiding any manual ReCap -> E57 conversion.
+    """
+    import shutil
+    import subprocess
+
+    extract_script = os.path.join(REPO_ROOT, "scripts", "extract_rcp_points_pyrevit.py")
+    if not os.path.isfile(extract_script):
+        raise FileNotFoundError(f"Missing ReCap extractor script: {extract_script}")
+
+    abs_rcp = os.path.abspath(rcp_path)
+    tmp_dir = tempfile.mkdtemp(prefix="s2b_rcp_extract_")
+    try:
+        out_xyz = os.path.join(tmp_dir, "points_xyz.bin")
+        out_rgb = os.path.join(tmp_dir, "points_rgb.bin")
+        out_meta = os.path.join(tmp_dir, "meta.json")
+        log_file = os.path.join(tmp_dir, "pyrevit_rcp.log")
+
+        env = os.environ.copy()
+        env["S2B_RCP_PATH"] = abs_rcp
+        env["S2B_OUT_XYZ_BIN"] = out_xyz
+        env["S2B_OUT_RGB_BIN"] = out_rgb
+        env["S2B_OUT_META"] = out_meta
+        env["S2B_MAX_POINTS"] = str(int(max_points))
+
+        cmd = ["pyrevit", "run", extract_script, f"--revit={revit_year}", "--purge"]
+        print(f"      Extracting ReCap cloud natively via Revit {revit_year} PointCloudEngine: {os.path.basename(abs_rcp)}...", flush=True)
+        with open(log_file, "w", encoding="utf-8", errors="replace") as lf:
+            proc = subprocess.Popen(cmd, env=env, stdout=lf, stderr=subprocess.STDOUT)
+            try:
+                proc.wait(timeout=timeout_sec)
+            except subprocess.TimeoutExpired:
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True, timeout=15)
+                raise RuntimeError(f"Timed out extracting ReCap cloud '{abs_rcp}' after {timeout_sec}s")
+
+        if not os.path.isfile(out_meta):
+            err_txt = ""
+            try:
+                err_txt = open(log_file, encoding="utf-8", errors="replace").read()[-800:]
+            except Exception:
+                pass
+            raise RuntimeError(f"Revit PointCloudEngine produced no metadata for '{abs_rcp}'. Log: {err_txt}")
+
+        with open(out_meta, "r", encoding="utf-8") as mf:
+            meta = json.load(mf)
+        if meta.get("status") != "OK" or not os.path.isfile(out_xyz):
+            raise RuntimeError(f"Revit PointCloudEngine error for '{abs_rcp}': {meta.get('traceback', meta)}")
+
+        xyz = np.fromfile(out_xyz, dtype=np.float32).reshape(-1, 3).astype(np.float64)
+        rgb = None
+        if os.path.isfile(out_rgb) and os.path.getsize(out_rgb) == len(xyz) * 3:
+            rgb = (np.fromfile(out_rgb, dtype=np.uint8).reshape(-1, 3).astype(np.float32)) / 255.0
+        print(f"      Extracted {len(xyz):,} native metric points from {os.path.basename(abs_rcp)} (tiles={meta.get('tiles')}).", flush=True)
+        return xyz, rgb
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
 def load_point_cloud(cloud_path, max_points=6_000_000, voxel_size=0.04):
@@ -205,8 +266,27 @@ def load_point_cloud(cloud_path, max_points=6_000_000, voxel_size=0.04):
 
     elif ext in (".las", ".laz"):
         import laspy
-        las = laspy.read(cloud_path)
-        xyz = np.column_stack([las.x, las.y, las.z]).astype(float)
+        with laspy.open(cloud_path) as lf:
+            total_pts = int(lf.header.point_count)
+            step = max(1, total_pts // max_points)
+            xyz_chunks, rgb_chunks = [], []
+            has_rgb = all(d in lf.header.point_format.dimension_names for d in ("red", "green", "blue"))
+            for chunk in lf.chunk_iterator(2_000_000):
+                xyz_chunks.append(
+                    np.column_stack([chunk.x[::step], chunk.y[::step], chunk.z[::step]]).astype(np.float64)
+                )
+                if has_rgb:
+                    r = np.asarray(chunk.red[::step], dtype=np.float32)
+                    g = np.asarray(chunk.green[::step], dtype=np.float32)
+                    b = np.asarray(chunk.blue[::step], dtype=np.float32)
+                    scale_c = 65535.0 if max(float(r.max(initial=0)), float(g.max(initial=0)), float(b.max(initial=0))) > 255.0 else 255.0
+                    rgb_chunks.append(np.column_stack([r / scale_c, g / scale_c, b / scale_c]))
+            xyz = np.vstack(xyz_chunks) if xyz_chunks else np.empty((0, 3), dtype=np.float64)
+            if has_rgb and rgb_chunks:
+                rgb = np.vstack(rgb_chunks)
+
+    elif ext in (".rcp", ".rcs"):
+        xyz, rgb = _load_recap_via_revit(cloud_path, max_points=min(max_points, 3_500_000))
 
     elif ext == ".ply":
         import open3d as o3d
@@ -225,6 +305,10 @@ def load_point_cloud(cloud_path, max_points=6_000_000, voxel_size=0.04):
         normals = normals[valid]
     else:
         normals = None
+    if rgb is not None and len(rgb) == len(xyz):
+        rgb = rgb[valid]
+    else:
+        rgb = None
     xyz = xyz[valid]
 
     if len(xyz) > max_points:
@@ -233,6 +317,8 @@ def load_point_cloud(cloud_path, max_points=6_000_000, voxel_size=0.04):
         xyz = xyz[idx]
         if normals is not None:
             normals = normals[idx]
+        if rgb is not None:
+            rgb = rgb[idx]
 
     return {"xyz": xyz, "normals": normals, "rgb": rgb, "scanner_positions": scanner_positions}
 
@@ -316,6 +402,7 @@ def run_scan_pipeline(e57_path, bundle_path=None, project_name="2525_Belmont", o
     print(
         f"      Extracted: {len(manifest['levels'])} levels | {len(manifest['walls'])} walls | "
         f"{len(manifest.get('columns', []))} columns | {len(manifest.get('beams', []))} beams | "
+        f"{len(manifest.get('mep_runs', []))} MEP runs ({len(manifest.get('mep_fittings', []))} fittings) | "
         f"{len(manifest.get('custom_elements', []))} custom elements | "
         f"{len(manifest['doors'])} doors | {len(manifest.get('windows', []))} windows | {len(manifest.get('spaces', []))} rooms"
     )
