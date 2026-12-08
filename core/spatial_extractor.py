@@ -1179,54 +1179,96 @@ def _snap_wall_endpoints(walls_bac, tol=0.35):
                 w1[ep_key] = best_pt
 
 
-def _detect_wall_openings_2d(wall, story_xyz, floor_z, ceiling_z, bin_w=0.10):
+def _detect_wall_openings_2d(wall, story_xyz, floor_z, ceiling_z, bin_w=0.06):
     """
-    Projects points near the wall onto its 2D (u, z) elevation plane to detect both
-    Doors (void down to floor with header above) and Windows (void with empirical sill
-    below and/or header above, calibrated from ReiSource's IFC corpus priors).
-    Measures actual sill_z and head_z from the local (u, z) profile and skips overlaps
-    with already-registered openings.
+    Projects points near the wall onto its 2D (u, z) elevation plane using signed-depth
+    face-vs-recess separation and local scan-density normalization to detect BOTH:
+    1. Open void Doors & clear-glass Windows (on-face density drops <= 22% of local baseline)
+    2. Recessed residential Windows (frames/blinds/glass) & closed Door leaves (on-face density
+       drops <= 40% while points recessed 3.2..18 cm inward from the wall face spike)
+    Calibrated from ReiSource's 132-model empirical corpus priors. Measures actual sill_z and
+    head_z directly from the local (u, z) profile and skips overlaps with existing openings.
     """
     story_h = ceiling_z - floor_z
-    if wall.length < 1.4 or story_h < 2.0:
+    if wall.length < 1.0 or story_h < 2.0:
         return
 
     win_priors = get_window_priors()
     rel = story_xyz[:, :2] - wall.start[None, :]
     u = rel @ wall.direction
-    perp = np.abs(rel @ wall.normal)
+    s_perp = rel @ wall.normal
     z = story_xyz[:, 2]
-    # Tight band around wall face captures solid wall while excluding recessed window glass
-    face_band = wall.thickness * 0.5 + 0.10
-    mask = (u >= 0.0) & (u <= wall.length) & (perp <= face_band) & (z >= floor_z + 0.10) & (z <= ceiling_z - 0.05)
+    ht = 0.5 * wall.thickness
+    band = ht + 0.12
+    mask = (u >= 0.0) & (u <= wall.length) & (np.abs(s_perp) <= band) & (z >= floor_z + 0.10) & (z <= ceiling_z - 0.05)
     if np.count_nonzero(mask) < 35:
         return
 
     u_l = u[mask]
+    sp_l = s_perp[mask]
     z_l = z[mask]
-    n_bins = max(6, int(math.floor(wall.length / bin_w)))
+    n_bins = max(8, int(math.floor(wall.length / bin_w)))
 
-    sill_hi = min(floor_z + win_priors["sill_max"], floor_z + 1.20)
+    sill_hi = min(floor_z + win_priors["sill_max"], floor_z + 1.15)
     sill_mask = (z_l >= floor_z + 0.12) & (z_l <= sill_hi)
-    mid_lo = floor_z + 1.05
-    mid_hi = min(floor_z + 1.95, ceiling_z - 0.25)
+    mid_lo = floor_z + 0.95
+    mid_hi = min(floor_z + 1.92, ceiling_z - 0.22)
     mid_mask = (z_l >= mid_lo) & (z_l <= mid_hi)
-    hdr_mask = (z_l >= floor_z + 1.98) & (z_l <= ceiling_z - 0.05)
+    hdr_mask = (z_l >= floor_z + 1.95) & (z_l <= ceiling_z - 0.05)
 
-    sill_cnt, _ = np.histogram(u_l[sill_mask], bins=n_bins, range=(0.0, wall.length))
-    mid_cnt, _ = np.histogram(u_l[mid_mask], bins=n_bins, range=(0.0, wall.length))
+    # Identify exact wall-face offset(s) on +normal and/or -normal side of this wall
+    pos_pts = sp_l[mid_mask & (sp_l > 0.0)]
+    neg_pts = sp_l[mid_mask & (sp_l < 0.0)]
+    sides = []
+    if len(pos_pts) >= 15:
+        sides.append((+1.0, max(0.025, float(np.percentile(pos_pts, 75)))))
+    if len(neg_pts) >= 15:
+        sides.append((-1.0, min(-0.025, float(np.percentile(neg_pts, 25)))))
+
+    if sides:
+        on_face = np.zeros(len(u_l), dtype=bool)
+        recessed = np.zeros(len(u_l), dtype=bool)
+        for sign, f_off in sides:
+            on_face |= (np.abs(sp_l - f_off) <= 0.028)
+            inward = (f_off - sp_l) * sign
+            recessed |= (inward >= 0.032) & (inward <= max(0.16, wall.thickness + 0.04))
+        recessed &= (~on_face)
+    else:
+        # Fallback for very sparse synthetic/thin walls
+        on_face = np.abs(sp_l) <= (ht + 0.06)
+        recessed = np.zeros(len(u_l), dtype=bool)
+
+    face_mid_cnt, _ = np.histogram(u_l[mid_mask & on_face], bins=n_bins, range=(0.0, wall.length))
+    rec_mid_cnt, _ = np.histogram(u_l[mid_mask & recessed], bins=n_bins, range=(0.0, wall.length))
+    face_sill_cnt, _ = np.histogram(u_l[sill_mask & on_face], bins=n_bins, range=(0.0, wall.length))
     hdr_cnt, _ = np.histogram(u_l[hdr_mask], bins=n_bins, range=(0.0, wall.length))
 
-    nz_mid = mid_cnt[mid_cnt > 0]
+    nz_mid = face_mid_cnt[face_mid_cnt > 0]
     med_mid = float(np.median(nz_mid)) if len(nz_mid) > 0 else 0.0
-    if med_mid < 2.0:
+    if med_mid < 1.5:
         return
 
-    nz_sill = sill_cnt[sill_cnt > 0]
+    nz_sill = face_sill_cnt[face_sill_cnt > 0]
     med_sill = float(np.median(nz_sill)) if len(nz_sill) > 0 else med_mid
 
-    # Gaps where mid-height wall face drops to <= 22% of typical wall density
-    low_mid = mid_cnt <= max(0.0, 0.22 * med_mid)
+    # Local +/- 1.5m non-zero baseline adapts to varying scan range along long walls
+    half_win = max(6, int(round(1.5 / bin_w)))
+    local_mid = np.full(n_bins, med_mid, dtype=float)
+    for bi in range(n_bins):
+        lo_b = max(0, bi - half_win)
+        hi_b = min(n_bins, bi + half_win + 1)
+        win_nz = face_mid_cnt[lo_b:hi_b]
+        win_nz = win_nz[win_nz > 0]
+        if len(win_nz) >= 5:
+            local_mid[bi] = max(0.55 * med_mid, float(np.median(win_nz)))
+
+    # Opening bin: EITHER open void on wall face (<= 22% local baseline)
+    # OR recessed window/closed door (face <= 38% local baseline AND recessed points >= 2 & >= 25% baseline)
+    low_mid = (face_mid_cnt <= np.maximum(0.0, 0.22 * local_mid)) | (
+        (face_mid_cnt <= np.maximum(1.0, 0.38 * local_mid))
+        & (rec_mid_cnt >= np.maximum(2.0, 0.25 * local_mid))
+    )
+
     in_gap = False
     gap_start = 0
     for i, is_low in enumerate(low_mid):
@@ -1241,7 +1283,7 @@ def _detect_wall_openings_2d(wall, story_xyz, floor_z, ceiling_z, bin_w=0.10):
             u_g0 = gap_start * bin_w
             u_g1 = end_i * bin_w
             center_off = 0.5 * (u_g0 + u_g1)
-            if center_off <= 0.30 or (wall.length - center_off) <= 0.30:
+            if center_off <= 0.20 or (wall.length - center_off) <= 0.20:
                 continue
 
             # Skip if already overlaps an existing opening on this wall
@@ -1249,16 +1291,16 @@ def _detect_wall_openings_2d(wall, story_xyz, floor_z, ceiling_z, bin_w=0.10):
                 continue
 
             hdr_pts = int(np.sum(hdr_cnt[gap_start:end_i]))
-            sill_pts = int(np.sum(sill_cnt[gap_start:end_i]))
+            sill_pts = int(np.sum(face_sill_cnt[gap_start:end_i]))
             has_header = hdr_pts >= 1 or np.count_nonzero(hdr_mask) < 10
 
             # Measure actual sill elevation and header elevation inside the gap
             in_u = (u_l >= u_g0) & (u_l <= u_g1)
-            gap_sill_z = z_l[in_u & sill_mask]
+            gap_sill_z = z_l[in_u & sill_mask & on_face]
             gap_hdr_z = z_l[in_u & hdr_mask]
 
-            # Door: sparse/empty sill AND sparse/empty mid-height, with header support
-            if has_header and sill_pts <= max(1, int(0.18 * med_sill * gap_bins)) and 0.68 <= gap_w <= 2.25:
+            # Door: sparse/empty on-face sill AND void/recessed mid-height, with header support
+            if has_header and sill_pts <= max(1, int(0.22 * med_sill * gap_bins)) and 0.54 <= gap_w <= 2.25:
                 door_w = round(gap_w, 3) if wall.exact_as_built else snap_to_catalog(gap_w, STANDARD_DOOR_WIDTHS, tolerance=0.12)
                 meas_head = float(np.percentile(gap_hdr_z, 10)) if len(gap_hdr_z) >= 4 else (floor_z + min(2.24, story_h - 0.10))
                 door_h = float(np.clip(meas_head - floor_z, 1.95, min(2.60, story_h - 0.08)))
@@ -1272,7 +1314,7 @@ def _detect_wall_openings_2d(wall, story_xyz, floor_z, ceiling_z, bin_w=0.10):
                     sill_z=floor_z,
                     opening_type="Door",
                 )
-            # Window: solid sill below (even low 0.25m..1.15m sill!) and sparse mid-height
+            # Window: solid on-face sill below (0.22m..1.25m) and void/recessed mid-height
             elif (
                 sill_pts >= max(3, int(0.28 * med_sill * gap_bins))
                 and win_priors["width_min"] <= gap_w <= win_priors["width_max"]

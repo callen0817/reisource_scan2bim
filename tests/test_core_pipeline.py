@@ -493,6 +493,34 @@ class TestCorePipeline(unittest.TestCase):
             self.assertEqual(len(found), 1)
             self.assertTrue(found[0]["rvt"].endswith(os.path.join("220501", "House.rvt")))
 
+    def test_recessed_window_and_closed_door_detection(self):
+        from core.spatial_extractor import AnalyticalWall, _detect_wall_openings_2d
+
+        rng = np.random.default_rng(123)
+        wall = AnalyticalWall("W_REC", "Test Wall", [0.0, 0.0], [8.0, 0.0], base_z=0.0, height=2.8, raw_thickness=0.16, exact_as_built=True)
+        # Sample dense wall points on front face y=+0.08m and back face y=-0.08m
+        u_all = rng.uniform(0.0, 8.0, size=6000)
+        z_all = rng.uniform(0.12, 2.72, size=6000)
+        y_all = np.where(rng.random(6000) > 0.5, 0.08, -0.08) + rng.normal(0.0, 0.004, size=6000)
+
+        # Window at u in [1.5, 2.3] (0.80m wide), z in [0.85, 2.05]: recessed glass/blinds at y=0.0m (8cm behind face!)
+        in_win = (u_all >= 1.5) & (u_all <= 2.3) & (z_all >= 0.85) & (z_all <= 2.05)
+        y_all[in_win] = rng.normal(0.0, 0.004, size=int(np.count_nonzero(in_win)))
+
+        # Closed narrow door at u in [5.2, 5.9] (0.70m wide), z in [0.0, 2.05]: recessed door leaf at y=0.0m
+        in_door = (u_all >= 5.2) & (u_all <= 5.9) & (z_all <= 2.05)
+        y_all[in_door] = rng.normal(0.0, 0.004, size=int(np.count_nonzero(in_door)))
+
+        pts = np.column_stack([u_all, y_all, z_all])
+        _detect_wall_openings_2d(wall, pts, floor_z=0.0, ceiling_z=2.8)
+        doors = [o for o in wall.openings if o["type"] == "Door"]
+        wins = [o for o in wall.openings if o["type"] == "Window"]
+        self.assertEqual(len(doors), 1)
+        self.assertAlmostEqual(doors[0]["offset"], 5.55, delta=0.15)
+        self.assertEqual(len(wins), 1)
+        self.assertAlmostEqual(wins[0]["offset"], 1.90, delta=0.15)
+        self.assertAlmostEqual(wins[0]["sill_z"], 0.85, delta=0.15)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

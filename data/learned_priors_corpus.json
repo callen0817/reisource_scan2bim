@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-08T08:05:33.789490",
-  "models_ingested": 132,
+  "generated_at": "2026-12-08T11:57:06.674995",
+  "models_ingested": 143,
   "projects": [
     {
       "file": "2E88.ifc",
@@ -2245,17 +2245,204 @@
       "wall_thickness_median_m": 0.172,
       "door_width_median_m": 0.914,
       "window_width_median_m": 1.448
+    },
+    {
+      "file": "dproj_desert_designs_yurt_rvt_gt.json",
+      "schema": "RVT_GT_JSON",
+      "unit_scale_to_m": 1.0,
+      "counts": {
+        "walls": 101,
+        "doors": 4,
+        "windows": 5,
+        "columns": 1,
+        "beams": 0,
+        "slabs": 6,
+        "mep_segments": 0
+      },
+      "wall_thickness_median_m": 0.203,
+      "door_width_median_m": 2.438,
+      "window_width_median_m": 0.914
+    },
+    {
+      "file": "dproj_desert_designs_yurt_small_rvt_gt.json",
+      "schema": "RVT_GT_JSON",
+      "unit_scale_to_m": 1.0,
+      "counts": {
+        "walls": 87,
+        "doors": 10,
+        "windows": 5,
+        "columns": 1,
+        "beams": 0,
+        "slabs": 8,
+        "mep_segments": 0
+      },
+      "wall_thickness_median_m": 0.203,
+      "door_width_median_m": 0.914,
+      "window_width_median_m": 0.914
+    },
+    {
+      "file": "dproj_desert_designs_cali_house_rvt_gt.json",
+      "schema": "RVT_GT_JSON",
+      "unit_scale_to_m": 1.0,
+      "counts": {
+        "walls": 28,
+        "doors": 9,
+        "windows": 0,
+        "columns": 0,
+        "beams": 0,
+        "slabs": 14,
+        "mep_segments": 0
+      },
+      "wall_thickness_median_m": 0.305,
+      "door_width_median_m": 0.914,
+      "window_width_median_m": null
+    },
+    {
+      "file": "dproj_desert_designs_cali_house_xsmall_rvt_gt.json",
+      "schema": "RVT_GT_JSON",
+      "unit_scale_to_m": 1.0,
+      "counts": {
+        "walls": 23,
+        "doors": 5,
+        "windows": 0,
+        "columns": 0,
+        "beams": 0,
+        "slabs": 13,
+        "mep_segments": 0
+      },
+      "wall_thickness_median_m": 0.203,
+      "door_width_median_m": 0.914,
+      "window_width_median_m": null
+    },
+    {
+      "file": "dproj_desert_designs_cali_house_small_rvt_gt.json",
+      "schema": "RVT_GT_JSON",
+      "unit_scale_to_m": 1.0,
+      "counts": {
+        "walls": 23,
+        "doors": 8,
+        "windows": 0,
+        "columns": 0,
+        "beams": 0,
+        "slabs": 14,
+        "mep_segments": 0
+      },
+      "wall_thickness_median_m": 0.305,
+      "door_width_median_m": 0.914,
+      "window_width_median_m": null
+    },
+    {
+      "file": "dproj_25014_doyle_stucco_church_stucco_r24_rvt_gt.json",
+      "schema": "RVT_GT_JSON",
+      "unit_scale_to_m": 1.0,
+      "counts": {
+        "walls": 201,
+        "doors": 10,
+        "windows": 0,
+        "columns": 29,
+        "beams": 82,
+        "slabs": 6,
+        "mep_segments": 232
+      },
+      "wall_thickness_median_m": 0.203,
+      "door_width_median_m": 0.914,
+      "window_width_median_m": null
+    },
+    {
+      "file": "dproj_25005_rcg_el_paseo_73190_rvt_gt.json",
+      "schema": "RVT_GT_JSON",
+      "unit_scale_to_m": 1.0,
+      "counts": {
+        "walls": 239,
+        "doors": 15,
+        "windows": 0,
+        "columns": 24,
+        "beams": 33,
+        "slabs": 25,
+        "mep_segments": 0
+      },
+      "wall_thickness_median_m": 0.146,
+      "door_width_median_m": 0.953,
+      "window_width_median_m": null
+    },
+    {
+      "file": "dproj_25005_rcg_el_paseo_73190_mepf_rvt_gt.json",
+      "schema": "RVT_GT_JSON",
+      "unit_scale_to_m": 1.0,
+      "counts": {
+        "walls": 0,
+        "doors": 5,
+        "windows": 0,
+        "columns": 0,
+        "beams": 0,
+        "slabs": 0,
+        "mep_segments": 5
+      },
+      "wall_thickness_median_m": null,
+      "door_width_median_m": 0.559,
+      "window_width_median_m": null
+    },
+    {
+      "file": "dproj_25005_rcg_el_paseo_73190_asmepf_rvt_gt.json",
+      "schema": "RVT_GT_JSON",
+      "unit_scale_to_m": 1.0,
+      "counts": {
+        "walls": 239,
+        "doors": 20,
+        "windows": 0,
+        "columns": 24,
+        "beams": 33,
+        "slabs": 25,
+        "mep_segments": 5
+      },
+      "wall_thickness_median_m": 0.146,
+      "door_width_median_m": 0.953,
+      "window_width_median_m": null
+    },
+    {
+      "file": "dproj_24033_fg_liberty_house_20241111_liberty_house_rvt_gt.json",
+      "schema": "RVT_GT_JSON",
+      "unit_scale_to_m": 1.0,
+      "counts": {
+        "walls": 134,
+        "doors": 21,
+        "windows": 18,
+        "columns": 16,
+        "beams": 26,
+        "slabs": 31,
+        "mep_segments": 0
+      },
+      "wall_thickness_median_m": 0.127,
+      "door_width_median_m": 1.524,
+      "window_width_median_m": 0.825
+    },
+    {
+      "file": "dproj_24010_rmi_hearst_corp_rmi_hearst_corp_bh_rvt_gt.json",
+      "schema": "RVT_GT_JSON",
+      "unit_scale_to_m": 1.0,
+      "counts": {
+        "walls": 185,
+        "doors": 26,
+        "windows": 56,
+        "columns": 8,
+        "beams": 203,
+        "slabs": 17,
+        "mep_segments": 0
+      },
+      "wall_thickness_median_m": 0.229,
+      "door_width_median_m": 0.859,
+      "window_width_median_m": 0.78
     }
   ],
   "distributions": {
     "wall_thickness_all_m": {
-      "count": 25042,
+      "count": 25931,
       "min": 0.04,
       "p10": 0.065,
-      "median": 0.149,
-      "mean": 0.167,
-      "p90": 0.373,
-      "max": 0.94,
+      "median": 0.153,
+      "mean": 0.168,
+      "p90": 0.372,
+      "max": 0.965,
       "modes": [
         0.059,
         0.105,
@@ -2270,13 +2457,13 @@
       ]
     },
     "wall_thickness_exterior_m": {
-      "count": 11797,
+      "count": 12540,
       "min": 0.04,
-      "p10": 0.061,
-      "median": 0.164,
-      "mean": 0.193,
-      "p90": 0.419,
-      "max": 0.94,
+      "p10": 0.062,
+      "median": 0.176,
+      "mean": 0.194,
+      "p90": 0.417,
+      "max": 0.965,
       "modes": [
         0.051,
         0.108,
@@ -2287,7 +2474,7 @@
       ]
     },
     "wall_thickness_interior_m": {
-      "count": 13075,
+      "count": 13221,
       "min": 0.04,
       "p10": 0.067,
       "median": 0.132,
@@ -2304,12 +2491,12 @@
       ]
     },
     "wall_height_m": {
-      "count": 30283,
+      "count": 31287,
       "min": 0.4,
-      "p10": 1.024,
-      "median": 3.208,
-      "mean": 3.128,
-      "p90": 5.341,
+      "p10": 1.018,
+      "median": 3.178,
+      "mean": 3.116,
+      "p90": 5.336,
       "max": 9.918,
       "modes": [
         0.438,
@@ -2321,12 +2508,12 @@
       ]
     },
     "door_width_m": {
-      "count": 3304,
+      "count": 3427,
       "min": 0.457,
       "p10": 0.675,
-      "median": 0.905,
-      "mean": 1.007,
-      "p90": 1.829,
+      "median": 0.915,
+      "mean": 1.012,
+      "p90": 1.836,
       "max": 3.15,
       "modes": [
         0.61,
@@ -2340,12 +2527,12 @@
       ]
     },
     "door_height_m": {
-      "count": 3232,
+      "count": 3350,
       "min": 1.702,
-      "p10": 1.994,
-      "median": 2.308,
-      "mean": 2.339,
-      "p90": 2.786,
+      "p10": 1.991,
+      "median": 2.302,
+      "mean": 2.335,
+      "p90": 2.784,
       "max": 3.48,
       "modes": [
         2.065,
@@ -2356,12 +2543,12 @@
       ]
     },
     "window_width_m": {
-      "count": 2753,
+      "count": 2837,
       "min": 0.3,
-      "p10": 0.604,
-      "median": 1.178,
-      "mean": 1.31,
-      "p90": 3.38,
+      "p10": 0.599,
+      "median": 1.172,
+      "mean": 1.299,
+      "p90": 3.363,
       "max": 4.98,
       "modes": [
         0.646,
@@ -2375,12 +2562,12 @@
       ]
     },
     "window_height_m": {
-      "count": 2740,
+      "count": 2822,
       "min": 0.312,
-      "p10": 0.676,
-      "median": 1.656,
-      "mean": 1.688,
-      "p90": 3.124,
+      "p10": 0.655,
+      "median": 1.63,
+      "mean": 1.668,
+      "p90": 3.113,
       "max": 3.975,
       "modes": [
         0.57,
@@ -2392,12 +2579,12 @@
       ]
     },
     "window_sill_m": {
-      "count": 2224,
+      "count": 2290,
       "min": 0.0,
-      "p10": 0.109,
-      "median": 0.801,
-      "mean": 0.892,
-      "p90": 1.789,
+      "p10": 0.111,
+      "median": 0.807,
+      "mean": 0.896,
+      "p90": 1.788,
       "max": 2.15,
       "modes": [
         0.0,
@@ -2408,12 +2595,12 @@
       ]
     },
     "column_dim_m": {
-      "count": 7498,
+      "count": 7628,
       "min": 0.08,
       "p10": 0.102,
-      "median": 0.264,
-      "mean": 0.308,
-      "p90": 0.893,
+      "median": 0.272,
+      "mean": 0.311,
+      "p90": 0.892,
       "max": 1.799,
       "modes": [
         0.102,
@@ -2425,13 +2612,13 @@
       ]
     },
     "beam_width_m": {
-      "count": 13628,
+      "count": 13788,
       "min": 0.05,
       "p10": 0.071,
-      "median": 0.153,
-      "mean": 0.163,
+      "median": 0.156,
+      "mean": 0.164,
       "p90": 0.382,
-      "max": 0.991,
+      "max": 0.992,
       "modes": [
         0.1,
         0.16,
@@ -2442,12 +2629,12 @@
       ]
     },
     "beam_depth_m": {
-      "count": 13628,
+      "count": 13788,
       "min": 0.081,
       "p10": 0.107,
-      "median": 0.274,
-      "mean": 0.323,
-      "p90": 0.844,
+      "median": 0.276,
+      "mean": 0.324,
+      "p90": 0.846,
       "max": 1.498,
       "modes": [
         0.16,
@@ -2459,12 +2646,12 @@
       ]
     },
     "slab_thickness_m": {
-      "count": 1901,
+      "count": 2045,
       "min": 0.041,
-      "p10": 0.055,
-      "median": 0.152,
-      "mean": 0.156,
-      "p90": 0.365,
+      "p10": 0.054,
+      "median": 0.15,
+      "mean": 0.158,
+      "p90": 0.369,
       "max": 0.77,
       "modes": [
         0.051,
@@ -2475,12 +2662,12 @@
       ]
     },
     "story_height_m": {
-      "count": 367,
+      "count": 389,
       "min": 2.112,
-      "p10": 2.368,
-      "median": 3.433,
-      "mean": 3.563,
-      "p90": 5.087,
+      "p10": 2.349,
+      "median": 3.369,
+      "mean": 3.526,
+      "p90": 5.063,
       "max": 6.452,
       "modes": [
         2.267,
@@ -2492,9 +2679,9 @@
       ]
     },
     "mep_duct_dim_m": {
-      "count": 8865,
+      "count": 8873,
       "min": 0.016,
-      "p10": 0.087,
+      "p10": 0.086,
       "median": 0.267,
       "mean": 0.312,
       "p90": 0.708,
@@ -2511,10 +2698,10 @@
       ]
     },
     "mep_pipe_dim_m": {
-      "count": 31868,
+      "count": 32102,
       "min": 0.015,
       "p10": 0.019,
-      "median": 0.043,
+      "median": 0.044,
       "mean": 0.05,
       "p90": 0.122,
       "max": 0.508,

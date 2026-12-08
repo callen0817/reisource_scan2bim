@@ -140,7 +140,7 @@ def get_window_priors(corpus_path=DEFAULT_CORPUS_PATH):
         "sill_max": 1.25,
         "height_min": 0.65,
         "height_median": 2.15,
-        "width_min": 0.55,
+        "width_min": 0.42,
         "width_max": 3.60,
     }
     corpus = load_learned_corpus(corpus_path)
