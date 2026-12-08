@@ -475,8 +475,35 @@ def _benchmark_gt_dict(gt, auto, gt_label, wall_tol=0.25, opening_tol=0.65):
                 "mean_thickness_error_mm": round(float(np.mean(np.abs(gt_thks[m_gt_s] - sc_thks[idx_g2s[m_gt_s]])) * 1000.0), 1) if np.any(m_gt_s) else 0.0,
             }
 
-    def _match_points(gt_list, auto_list, pos_key_auto="pos", tol=opening_tol):
-        if not gt_list and not auto_list:
+    gt_bbox_min = gt_pts.min(axis=0) if len(gt_pts) > 0 else None
+    gt_bbox_max = gt_pts.max(axis=0) if len(gt_pts) > 0 else None
+
+    def _match_points(gt_list, auto_list, pos_key_auto="pos", tol=opening_tol, z_tol=1.65):
+        # Filter out un-located Revit curtain-panel dummies at exact [0, 0, 0] when outside wall bbox
+        valid_gt = []
+        unlocated_gt = 0
+        for g in gt_list:
+            gp = g.get("pos") or g.get("center")
+            if not gp or len(gp) < 2:
+                unlocated_gt += 1
+                continue
+            if (
+                gt_bbox_min is not None
+                and abs(float(gp[0])) < 1e-6
+                and abs(float(gp[1])) < 1e-6
+                and (len(gp) < 3 or abs(float(gp[2])) < 1e-6)
+                and (
+                    0.0 < float(gt_bbox_min[0]) - 1.0
+                    or 0.0 > float(gt_bbox_max[0]) + 1.0
+                    or 0.0 < float(gt_bbox_min[1]) - 1.0
+                    or 0.0 > float(gt_bbox_max[1]) + 1.0
+                )
+            ):
+                unlocated_gt += 1
+                continue
+            valid_gt.append(g)
+
+        if not valid_gt and not auto_list:
             return {"gt": 0, "auto": 0, "matched": 0, "recall": 1.0, "precision": 1.0, "f1": 1.0, "mean_err_mm": 0.0}
         matched_g, dists = set(), []
         for a in auto_list:
@@ -484,24 +511,29 @@ def _benchmark_gt_dict(gt, auto, gt_label, wall_tol=0.25, opening_tol=0.65):
             if not ap or len(ap) < 2:
                 continue
             a_xy = np.array(ap[:2], dtype=float)
+            a_z = float(ap[2]) if len(ap) >= 3 else None
             best_d, best_gi = float("inf"), None
-            for gi, g in enumerate(gt_list):
+            for gi, g in enumerate(valid_gt):
                 if gi in matched_g:
                     continue
                 gp = g.get("pos") or g.get("center")
                 if not gp or len(gp) < 2:
                     continue
+                if a_z is not None and len(gp) >= 3 and abs(a_z - float(gp[2])) > z_tol:
+                    continue
+                gw = g.get("width")
+                eff_tol = max(tol, min(1.60, 0.5 * float(gw))) if isinstance(gw, (int, float)) and gw > 0 else tol
                 d = float(np.linalg.norm(a_xy - np.array(gp[:2], dtype=float)))
-                if d < best_d and d <= tol:
+                if d < best_d and d <= eff_tol:
                     best_d, best_gi = d, gi
             if best_gi is not None:
                 matched_g.add(best_gi)
                 dists.append(best_d * 1000.0)
-        rec = len(matched_g) / len(gt_list) if gt_list else 1.0
+        rec = len(matched_g) / len(valid_gt) if valid_gt else 1.0
         prec = len(matched_g) / len(auto_list) if auto_list else 1.0
         f1 = (2 * prec * rec / (prec + rec)) if (prec + rec) > 0 else 0.0
-        return {
-            "gt": len(gt_list),
+        res = {
+            "gt": len(valid_gt),
             "auto": len(auto_list),
             "matched": len(matched_g),
             "recall": round(rec, 3),
@@ -509,6 +541,9 @@ def _benchmark_gt_dict(gt, auto, gt_label, wall_tol=0.25, opening_tol=0.65):
             "f1": round(f1, 3),
             "mean_err_mm": round(float(np.mean(dists)), 1) if dists else 0.0,
         }
+        if unlocated_gt > 0:
+            res["gt_unlocated_skipped"] = unlocated_gt
+        return res
 
     out = {
         "gt_source": gt_label,

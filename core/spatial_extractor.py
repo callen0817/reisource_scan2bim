@@ -2198,10 +2198,25 @@ class SpatialBIMExtractor:
                     for meta_k in ("source", "vision_verified", "vision_views", "vision_conf"):
                         if meta_k in op:
                             op_entry[meta_k] = op[meta_k]
-                    if op["type"] == "Window":
-                        windows.append(op_entry)
+                    target_list = windows if op["type"] == "Window" else doors
+                    # Cross-wall 3D deduplication on the same story (prevents double openings on parallel split walls)
+                    dup_idx = None
+                    for prev_i, prev_op in enumerate(target_list):
+                        if prev_op.get("level_id") != lvl_id:
+                            continue
+                        dx_p = op_entry["pos"][0] - prev_op["pos"][0]
+                        dy_p = op_entry["pos"][1] - prev_op["pos"][1]
+                        if (dx_p * dx_p + dy_p * dy_p) <= (0.55 ** 2) and abs(op_entry["sill_z"] - prev_op["sill_z"]) <= 1.0:
+                            dup_idx = prev_i
+                            break
+                    if dup_idx is not None:
+                        prev_op = target_list[dup_idx]
+                        new_score = (1 if op_entry.get("vision_verified") else 0, float(op_entry.get("vision_conf", 0.0)))
+                        old_score = (1 if prev_op.get("vision_verified") else 0, float(prev_op.get("vision_conf", 0.0)))
+                        if new_score > old_score:
+                            target_list[dup_idx] = op_entry
                     else:
-                        doors.append(op_entry)
+                        target_list.append(op_entry)
 
             # 4. PRIORITY: Structural Columns (IfcColumn)
             st_cols = extract_structural_columns(

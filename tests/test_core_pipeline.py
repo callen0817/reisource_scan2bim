@@ -623,6 +623,22 @@ class TestCorePipeline(unittest.TestCase):
         self.assertEqual(len(crops), 6)
         self.assertTrue(all(v.is_horizontal_view() and img.shape == (128, 128, 3) for v, img in crops))
 
+        # Verify native NavVis .nvr cubemap decoder (48 WebP tiles -> 4 orthonormal horizontal faces +X/-X/+Y/-Y)
+        import cv2
+        from core.pano_vision_fusion import decode_nvr_horizontal_cubemap_faces
+
+        tile = np.full((8, 16, 3), 128, dtype=np.uint8)
+        ok, enc = cv2.imencode(".webp", tile)
+        self.assertTrue(ok)
+        raw_nvr = b"NVR\x01" + (enc.tobytes() * 48)
+        nvr_faces = decode_nvr_horizontal_cubemap_faces(raw_nvr, np.array([1.0, 2.0, 1.6]), np.eye(3), "nvr0", level=0)
+        self.assertEqual(len(nvr_faces), 4)
+        expected_fwds = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]]
+        for (vf, img_f), efwd in zip(nvr_faces, expected_fwds):
+            self.assertEqual(img_f.shape, (32, 32, 3))
+            self.assertAlmostEqual(float(np.linalg.det(vf.R_cam_to_world)), 1.0, places=5)
+            self.assertTrue(np.allclose(vf.forward_world, efwd, atol=1e-5))
+
     def test_camera_guided_and_indoor_story_detection(self):
         from core.spatial_extractor import detect_building_stories
 

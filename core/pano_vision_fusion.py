@@ -390,6 +390,100 @@ class E57PanoReader:
                         emitted += 1
 
 
+# NavVis IVION `.nvr` cubemap face orientations in `cam_head` local frame
+# (each 3x3 column matrix = [right_col, down_col, forward_col] in OpenCV +X right, +Y down, +Z forward):
+# Verified against real NavVis VLX bundles + Revit GT:
+#   Face 0 = +X, Face 1 = -X, Face 2 = +Y, Face 3 = -Y (Face 4 = +Z ceiling, Face 5 = -Z floor)
+_NVR_FACE_ROTATIONS = {
+    0: np.array([[0.0, 0.0, 1.0], [-1.0, 0.0, 0.0], [0.0, -1.0, 0.0]], dtype=float),
+    1: np.array([[0.0, 0.0, -1.0], [1.0, 0.0, 0.0], [0.0, -1.0, 0.0]], dtype=float),
+    2: np.array([[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0]], dtype=float),
+    3: np.array([[-1.0, 0.0, 0.0], [0.0, 0.0, -1.0], [0.0, -1.0, 0.0]], dtype=float),
+}
+
+
+def decode_nvr_horizontal_cubemap_faces(
+    raw_bytes: bytes,
+    pos: np.ndarray,
+    R_cam_head_to_world: np.ndarray,
+    station_id: str,
+    level: int = 1,
+    resize_to: Optional[int] = None,
+) -> List[Tuple[CalibratedPanoView, np.ndarray]]:
+    """
+    Natively decodes NavVis IVION `.nvr` (`NVR\\x01`) multi-resolution WebP cubemap files
+    into 4 calibrated 90°-FOV horizontal perspective faces (Faces 0..3: +X, -X, +Y, -Y),
+    skipping ceiling (Face 4) and floor (Face 5).
+    Each face is composed of 4 rows x 2 columns = 8 WebP tiles:
+      - level=0 -> 512x512 per face
+      - level=1 -> 1024x1024 per face (default, crisp & fast)
+      - level=2 -> 2048x2048 per face
+    """
+    if not raw_bytes or not raw_bytes.startswith(b"NVR"):
+        return []
+
+    # Fast header scan of all RIFF....WEBP chunk spans without decoding unused levels
+    spans: List[Tuple[int, int]] = []
+    pos_idx = 4
+    n_bytes = len(raw_bytes)
+    while pos_idx + 12 <= n_bytes:
+        idx = raw_bytes.find(b"RIFF", pos_idx)
+        if idx < 0 or idx + 12 > n_bytes:
+            break
+        sz = struct.unpack("<I", raw_bytes[idx + 4 : idx + 8])[0]
+        if raw_bytes[idx + 8 : idx + 12] == b"WEBP" and idx + 8 + sz <= n_bytes:
+            spans.append((idx, idx + 8 + sz))
+            pos_idx = idx + 8 + sz
+        else:
+            pos_idx = idx + 4
+
+    n_levels = len(spans) // 48
+    if n_levels < 1:
+        return []
+    use_lvl = min(max(0, int(level)), n_levels - 1)
+    lvl_base = use_lvl * 48
+
+    results: List[Tuple[CalibratedPanoView, np.ndarray]] = []
+    pos_arr = np.asarray(pos, dtype=float)
+    for fi in range(4):
+        f_base = lvl_base + fi * 8
+        rows_img = []
+        ok = True
+        for r in range(4):
+            s0, e0 = spans[f_base + r * 2]
+            s1, e1 = spans[f_base + r * 2 + 1]
+            t0 = cv2.imdecode(np.frombuffer(raw_bytes[s0:e0], dtype=np.uint8), cv2.IMREAD_COLOR)
+            t1 = cv2.imdecode(np.frombuffer(raw_bytes[s1:e1], dtype=np.uint8), cv2.IMREAD_COLOR)
+            if t0 is None or t1 is None:
+                ok = False
+                break
+            rows_img.append(np.hstack([t0, t1]))
+        if not ok or len(rows_img) != 4:
+            continue
+        face_img = np.vstack(rows_img)
+        if resize_to and (face_img.shape[1] != resize_to or face_img.shape[0] != resize_to):
+            face_img = cv2.resize(face_img, (resize_to, resize_to), interpolation=cv2.INTER_AREA)
+
+        h_f, w_f = face_img.shape[:2]
+        R_cam_to_world = R_cam_head_to_world @ _NVR_FACE_ROTATIONS[fi]
+        view = CalibratedPanoView(
+            view_id=f"{station_id}_face{fi}",
+            station_id=station_id,
+            pos=pos_arr,
+            R_cam_to_world=R_cam_to_world,
+            width=w_f,
+            height=h_f,
+            fx=0.5 * float(w_f),
+            fy=0.5 * float(h_f),
+            cx=0.5 * float(w_f),
+            cy=0.5 * float(h_f),
+            forward_sign=1.0,
+            up_sign=-1.0,
+        )
+        results.append((view, face_img))
+    return results
+
+
 class NavVisBundlePanoReader:
     """
     Reads equirectangular panoramas + 6-DoF poses directly from either:
@@ -447,25 +541,44 @@ class NavVisBundlePanoReader:
                     break
                 p = panos[p_idx]
                 rel = (p.get("relative_image_path") or "").replace("\\", "/").lstrip("./")
-                img = None
-                if zf is not None:
-                    cand = zip_lookup.get(rel.lower()) or zip_lookup.get(os.path.basename(rel).lower())
-                    if cand and cand.lower().endswith((".jpg", ".jpeg", ".png")):
-                        img = cv2.imdecode(np.frombuffer(zf.read(cand), dtype=np.uint8), cv2.IMREAD_COLOR)
-                else:
-                    full = os.path.join(self.bundle_path, rel)
-                    if os.path.isfile(full) and full.lower().endswith((".jpg", ".jpeg", ".png")):
-                        img = cv2.imread(full, cv2.IMREAD_COLOR)
-                if img is None:
-                    continue
                 pos = np.array(p["global_pose"], dtype=float)
                 R = rotation_matrix_from_quaternion(*p["quaternion"])
                 st_id = p.get("global_id", f"nv_{p_idx:04d}")
-                for v, crop in _equirect_to_rectilinear_views(img, pos, R, st_id, n_yaw=6, out_size=resize_to or 1024):
-                    if max_views is not None and emitted >= max_views:
-                        break
-                    yield v, crop
-                    emitted += 1
+
+                raw_nvr = None
+                img = None
+                if zf is not None:
+                    cand = zip_lookup.get(rel.lower()) or zip_lookup.get(os.path.basename(rel).lower())
+                    if cand:
+                        low_c = cand.lower()
+                        if low_c.endswith(".nvr"):
+                            raw_nvr = zf.read(cand)
+                        elif low_c.endswith((".jpg", ".jpeg", ".png")):
+                            img = cv2.imdecode(np.frombuffer(zf.read(cand), dtype=np.uint8), cv2.IMREAD_COLOR)
+                else:
+                    full = os.path.join(self.bundle_path, rel)
+                    if os.path.isfile(full):
+                        low_f = full.lower()
+                        if low_f.endswith(".nvr"):
+                            with open(full, "rb") as nf:
+                                raw_nvr = nf.read()
+                        elif low_f.endswith((".jpg", ".jpeg", ".png")):
+                            img = cv2.imread(full, cv2.IMREAD_COLOR)
+
+                if raw_nvr is not None:
+                    for v, crop in decode_nvr_horizontal_cubemap_faces(
+                        raw_nvr, pos, R, st_id, level=1, resize_to=resize_to
+                    ):
+                        if max_views is not None and emitted >= max_views:
+                            break
+                        yield v, crop
+                        emitted += 1
+                elif img is not None:
+                    for v, crop in _equirect_to_rectilinear_views(img, pos, R, st_id, n_yaw=6, out_size=resize_to or 1024):
+                        if max_views is not None and emitted >= max_views:
+                            break
+                        yield v, crop
+                        emitted += 1
         finally:
             if zf is not None:
                 zf.close()
