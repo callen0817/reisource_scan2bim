@@ -16,6 +16,7 @@ or locking the original cloud files:
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -126,6 +127,92 @@ def discover_accdocs_rvts(acc_root=DEFAULT_ACCDOCS_ROOT, projects_filter=None, m
             idx += 1
         seen_slugs[slug] = src
         entry["slug"] = slug
+
+    if sort_by_size:
+        found.sort(key=lambda e: (e.get("size_mb", 0.0), e["slug"]))
+    return found
+
+
+def discover_local_rvts(local_root, projects_filter=None, dedup_revisions=True, sort_by_size=True):
+    """
+    Discovers clean, non-template, non-backup `.rvt` models from a general local project archive
+    (e.g. `D:\\PROJECTS` organized as `<Year>\\<Project>\\...`).
+    - Skips `Project1.rvt` / `Project2.rvt` empty starter files, `.0001.rvt` incremental backups,
+      `backup`/`archive`/`template`/`families`/`library` folders, and <1MB stubs.
+    - When `dedup_revisions=True`, collapses dated revisions of the same project+discipline role
+      (keeping FINAL / largest / newest) so statistical priors are not biased by revision copies.
+    """
+    found = []
+    if not os.path.isdir(local_root):
+        return found
+
+    skip_dir_re = re.compile(
+        r"(^|[\s_\-\.])(backups?|archives?|temp|old|templates?|families|family|library)($|[\s_\-\.])",
+        re.I,
+    )
+    proj_num_re = re.compile(r"^project\s*\d*(\s*\(\d+\))?$", re.I)
+    backup_re = re.compile(r"\.\d{4}$")
+    skip_file_re = re.compile(
+        r"(\(old\)|content\s*library|_sheets|sheets_|detached_backup|recovery|template|centralcache|copy of )",
+        re.I,
+    )
+
+    by_proj = {}
+    for curr, dirnames, filenames in os.walk(local_root):
+        dirnames[:] = [d for d in dirnames if not skip_dir_re.search(d)]
+        rel_parts = os.path.relpath(curr, local_root).split(os.sep)
+        proj_key = os.sep.join(rel_parts[:2]) if len(rel_parts) >= 2 else rel_parts[0]
+        if projects_filter and not any(f.lower() in proj_key.lower() for f in projects_filter):
+            continue
+        for fn in filenames:
+            if not fn.lower().endswith(".rvt"):
+                continue
+            stem = os.path.splitext(fn)[0]
+            if backup_re.search(stem) or proj_num_re.match(stem.strip()) or skip_file_re.search(fn):
+                continue
+            fp = os.path.join(curr, fn)
+            try:
+                sz_bytes = os.path.getsize(fp)
+                mt = os.path.getmtime(fp)
+            except Exception:
+                continue
+            if sz_bytes < 1_000_000 or sz_bytes in BLANK_TEMPLATE_SIZES:
+                continue
+            by_proj.setdefault(proj_key, []).append((mt, sz_bytes / (1024.0 * 1024.0), fp))
+
+    seen_slugs = {}
+    for pk, items in sorted(by_proj.items()):
+        proj_leaf = pk.split(os.sep)[-1]
+        if dedup_revisions:
+            groups = {}
+            for mt, sz_mb, fp in items:
+                low = os.path.splitext(os.path.basename(fp))[0].lower()
+                if any(k in low for k in ("mep", "mech", "mechenical", "plumb", "hvac")):
+                    role = "mep"
+                elif any(k in low for k in ("str", "struct", "framing")):
+                    role = "str"
+                elif "adu" in low:
+                    role = "adu"
+                else:
+                    role = "arch"
+                is_final = 1 if "final" in low else 0
+                score = (is_final, round(sz_mb, 1), mt)
+                if role not in groups or score > groups[role][0]:
+                    groups[role] = (score, sz_mb, fp)
+            chosen = [(sz_mb, fp) for _, sz_mb, fp in groups.values()]
+        else:
+            chosen = [(sz_mb, fp) for _, sz_mb, fp in items]
+
+        for sz_mb, fp in chosen:
+            base_stem = os.path.splitext(os.path.basename(fp))[0]
+            slug = _safe_slug(f"dproj_{proj_leaf}_{base_stem}" if proj_leaf.lower() not in base_stem.lower() else f"dproj_{base_stem}")
+            idx = 2
+            orig_slug = slug
+            while slug in seen_slugs:
+                slug = f"{orig_slug}_{idx}"
+                idx += 1
+            seen_slugs[slug] = fp
+            found.append({"project": proj_leaf, "rvt": fp, "size_mb": round(sz_mb, 2), "slug": slug})
 
     if sort_by_size:
         found.sort(key=lambda e: (e.get("size_mb", 0.0), e["slug"]))
@@ -641,6 +728,8 @@ def run_rvt_batch(
 def main():
     parser = argparse.ArgumentParser(description="Safe batch Revit (.rvt) ground-truth extractor.")
     parser.add_argument("--acc-root", default=DEFAULT_ACCDOCS_ROOT, help="ACCDocs ReiSource root")
+    parser.add_argument("--local-root", help="General local projects root (e.g. D:\\PROJECTS); overrides --acc-root")
+    parser.add_argument("--no-dedup-revisions", action="store_true", help="Do not collapse dated revisions when using --local-root")
     parser.add_argument("--projects", nargs="*", help="Filter project folder names (substring match)")
     parser.add_argument("--out-dir", required=True, help="Directory for extracted *_rvt_gt.json files")
     parser.add_argument("--revit", default="2027", help="Revit version year (e.g. 2025, 2026, 2027)")
@@ -653,11 +742,18 @@ def main():
     parser.add_argument("--retry-errors", action="store_true", help="Retry models that previously wrote an error status file")
     args = parser.parse_args()
 
-    entries = discover_accdocs_rvts(
-        acc_root=args.acc_root,
-        projects_filter=args.projects,
-        max_per_project=args.max_per_project,
-    )
+    if args.local_root:
+        entries = discover_local_rvts(
+            local_root=args.local_root,
+            projects_filter=args.projects,
+            dedup_revisions=not args.no_dedup_revisions,
+        )
+    else:
+        entries = discover_accdocs_rvts(
+            acc_root=args.acc_root,
+            projects_filter=args.projects,
+            max_per_project=args.max_per_project,
+        )
     print(f"Discovered {len(entries)} clean RVT model(s) across {len(set(e['project'] for e in entries))} project(s).")
     jsons = run_rvt_batch(
         entries,
@@ -666,6 +762,7 @@ def main():
         chunk_size=args.chunk_size,
         max_chunk_mb=args.max_chunk_mb,
         timeout_sec=args.timeout_sec,
+        free_source_space=not bool(args.local_root),
         merge_priors=args.merge_priors,
         priors_out=args.priors_out,
         retry_errors=args.retry_errors,

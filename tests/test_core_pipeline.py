@@ -466,6 +466,33 @@ class TestCorePipeline(unittest.TestCase):
             self.assertFalse(ok_bad)
             self.assertIn("NOT_OLE2", note_bad)
 
+    def test_discover_local_rvts_filters_project1_and_backups(self):
+        from scripts.batch_ingest_rvt import discover_local_rvts
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            p_dir = os.path.join(tmpdir, "2022", "22030_SampleHouse")
+            os.makedirs(os.path.join(p_dir, "220301"), exist_ok=True)
+            os.makedirs(os.path.join(p_dir, "220501"), exist_ok=True)
+            os.makedirs(os.path.join(p_dir, "Backup"), exist_ok=True)
+
+            payload_small = b"X" * 1_200_000
+            payload_large = b"Y" * 1_600_000
+            # Should be skipped: Project1.rvt, .0001.rvt backup, Backup folder
+            for rel, data in (
+                (os.path.join(p_dir, "Project1.rvt"), payload_large),
+                (os.path.join(p_dir, "House.0001.rvt"), payload_large),
+                (os.path.join(p_dir, "Backup", "House_old.rvt"), payload_large),
+                # Two dated revisions: should deduplicate to the larger/newer one
+                (os.path.join(p_dir, "220301", "House.rvt"), payload_small),
+                (os.path.join(p_dir, "220501", "House.rvt"), payload_large),
+            ):
+                with open(rel, "wb") as f:
+                    f.write(data)
+
+            found = discover_local_rvts(tmpdir, dedup_revisions=True)
+            self.assertEqual(len(found), 1)
+            self.assertTrue(found[0]["rvt"].endswith(os.path.join("220501", "House.rvt")))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
