@@ -553,6 +553,7 @@ def _benchmark_gt_dict(gt, auto, gt_label, wall_tol=0.25, opening_tol=0.65):
         "doors": _match_points(gt.get("doors", []), auto.get("doors", []), pos_key_auto="pos", tol=opening_tol),
         "windows": _match_points(gt.get("windows", []), auto.get("windows", []), pos_key_auto="pos", tol=opening_tol),
         "columns": _match_points(gt.get("columns", []), auto.get("columns", []), pos_key_auto="center", tol=opening_tol),
+        "casework": _match_points(gt.get("casework", []), auto.get("casework", []), pos_key_auto="pos", tol=max(opening_tol, 1.0)),
     }
     if in_scope_walls is not None:
         out["walls_in_gt_scope"] = in_scope_walls
@@ -588,6 +589,7 @@ def _transform_auto_manifest_2d(auto, origin_m, basis_x, basis_y):
     tf_auto["doors"] = [{**d, "pos": _tf(d["pos"])} for d in auto.get("doors", []) if d.get("pos")]
     tf_auto["windows"] = [{**wi, "pos": _tf(wi["pos"])} for wi in auto.get("windows", []) if wi.get("pos")]
     tf_auto["columns"] = [{**c, "center": _tf(c["center"])} for c in auto.get("columns", []) if c.get("center")]
+    tf_auto["casework"] = [{**cw, "pos": _tf(cw["pos"])} for cw in auto.get("casework", []) if cw.get("pos")]
     return tf_auto
 
 

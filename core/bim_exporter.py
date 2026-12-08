@@ -372,7 +372,7 @@ def build_model(doc):
         "OST_MechanicalEquipment": BuiltInCategory.OST_MechanicalEquipment,
         "OST_SpecialityEquipment": BuiltInCategory.OST_SpecialityEquipment,
     }
-    for cust in MANIFEST_DATA.get("custom_elements", []):
+    for cust in list(MANIFEST_DATA.get("custom_elements", [])) + list(MANIFEST_DATA.get("casework", [])):
         poly = cust.get("polygon") or []
         if len(poly) < 3:
             continue

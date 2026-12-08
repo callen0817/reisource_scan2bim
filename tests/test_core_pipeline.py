@@ -623,21 +623,50 @@ class TestCorePipeline(unittest.TestCase):
         self.assertEqual(len(crops), 6)
         self.assertTrue(all(v.is_horizontal_view() and img.shape == (128, 128, 3) for v, img in crops))
 
-        # Verify native NavVis .nvr cubemap decoder (48 WebP tiles -> 4 orthonormal horizontal faces +X/-X/+Y/-Y)
+        # Verify native NavVis .nvr cubemap decoder + 24-bit depth decoder + 3D depth casework extraction
         import cv2
-        from core.pano_vision_fusion import decode_nvr_horizontal_cubemap_faces
+        from core.pano_vision_fusion import (
+            decode_nvr_depth_faces,
+            decode_nvr_horizontal_cubemap_faces,
+            enrich_detections_with_depth,
+            extract_casework_from_pano_detections,
+        )
 
         tile = np.full((8, 16, 3), 128, dtype=np.uint8)
         ok, enc = cv2.imencode(".webp", tile)
         self.assertTrue(ok)
-        raw_nvr = b"NVR\x01" + (enc.tobytes() * 48)
-        nvr_faces = decode_nvr_horizontal_cubemap_faces(raw_nvr, np.array([1.0, 2.0, 1.6]), np.eye(3), "nvr0", level=0)
+        # Encode exact 2500 mm = 2.500 m depth tile (R=196, G=9, B=0 -> BGR=[0, 9, 196])
+        depth_tile = np.zeros((8, 16, 3), dtype=np.uint8)
+        depth_tile[..., 2] = 196
+        depth_tile[..., 1] = 9
+        depth_tile[..., 0] = 0
+        ok_d, enc_d = cv2.imencode(".png", depth_tile)
+        self.assertTrue(ok_d)
+
+        raw_nvr = b"NVR\x01" + (enc.tobytes() * 48) + (enc_d.tobytes() * 48)
+        nvr_faces = decode_nvr_horizontal_cubemap_faces(
+            raw_nvr, np.array([1.0, 2.0, 1.6]), np.eye(3), "nvr0", level=0, include_depth=True
+        )
         self.assertEqual(len(nvr_faces), 4)
         expected_fwds = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]]
-        for (vf, img_f), efwd in zip(nvr_faces, expected_fwds):
+        for (vf, img_f, dm_f), efwd in zip(nvr_faces, expected_fwds):
             self.assertEqual(img_f.shape, (32, 32, 3))
             self.assertAlmostEqual(float(np.linalg.det(vf.R_cam_to_world)), 1.0, places=5)
             self.assertTrue(np.allclose(vf.forward_world, efwd, atol=1e-5))
+            self.assertIsNotNone(dm_f)
+            self.assertAlmostEqual(float(np.median(dm_f)), 2.500, delta=0.002)
+
+        # Verify depth enrichment + 3D casework clustering
+        vf0, _, dm0 = nvr_faces[0]
+        cw_dets = [{"x1": 6.0, "y1": 12.0, "x2": 26.0, "y2": 28.0, "conf": 0.55, "raw_label": "cabinet", "semantic": "Casework"}]
+        enrich_detections_with_depth(vf0, cw_dets, dm0)
+        self.assertAlmostEqual(cw_dets[0]["optical_depth_m"], 2.500, delta=0.005)
+        self.assertIn("pt3d", cw_dets[0])
+        self.assertIn("bbox3d", cw_dets[0])
+        cw_list = extract_casework_from_pano_detections([(vf0, cw_dets)], floor_z=0.0, ceiling_z=2.8)
+        self.assertEqual(len(cw_list), 1)
+        self.assertEqual(cw_list[0]["revit_category"], "OST_Casework")
+        self.assertEqual(cw_list[0]["source"], "pano_depth_vision")
 
     def test_camera_guided_and_indoor_story_detection(self):
         from core.spatial_extractor import detect_building_stories

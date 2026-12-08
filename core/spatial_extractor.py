@@ -2052,6 +2052,7 @@ class SpatialBIMExtractor:
         mep_runs = []
         mep_fittings = []
         custom_elements = []
+        casework = []
         doors = []
         windows = []
         spaces = []
@@ -2269,6 +2270,23 @@ class SpatialBIMExtractor:
             )
             custom_elements.extend(st_custom)
 
+            # 5c. Depth-Backprojected 3D Vision Casework (from NavVis .nvr 24-bit depth maps)
+            if pano_views_with_dets:
+                try:
+                    from core.pano_vision_fusion import extract_casework_from_pano_detections
+                    st_cw = extract_casework_from_pano_detections(
+                        pano_views_with_dets,
+                        floor_z=floor_z,
+                        ceiling_z=ceiling_z,
+                        dominant_angle=dominant_angle,
+                        level_id=lvl_id,
+                        level_name=lvl_name,
+                        casework_id_offset=len(casework),
+                    )
+                    casework.extend(st_cw)
+                except Exception:
+                    pass
+
             # 6. Enclosed Room Segmentation (full-height walls only, excluding half-height parapets)
             full_walls = [w for w in walls if w.wall_type != "LowDivider"]
             if full_walls:
@@ -2324,7 +2342,7 @@ class SpatialBIMExtractor:
             "spaces": spaces,
             "qa_metrics": qa_metrics,
             "plumbing_fixtures": [],
-            "casework": [],
+            "casework": casework,
         }
 
         return manifest
