@@ -87,10 +87,14 @@ def free_cloud_cache(path):
         import subprocess
         gc.collect()
         attrs = ctypes.windll.kernel32.GetFileAttributesW(str(path))
-        # FILE_ATTRIBUTE_REPARSE_POINT = 0x400 (cloud placeholder / sync root)
-        if attrs != -1 and (attrs & 0x400):
+        abs_p = os.path.abspath(path)
+        low_p = abs_p.lower()
+        # Hydrated OneDrive / Autodesk Desktop Connector files often clear FILE_ATTRIBUTE_REPARSE_POINT (0x400)
+        # while remaining inside a cloud sync root; allow either reparse point OR known cloud sync root.
+        is_cloud_root = ("\\dc\\accdocs\\" in low_p) or ("\\onedrive" in low_p)
+        if attrs != -1 and ((attrs & 0x400) or is_cloud_root):
             res = subprocess.run(
-                ["attrib", "+U", "-P", os.path.abspath(path)],
+                ["attrib", "+U", "-P", abs_p],
                 capture_output=True,
                 text=True,
                 timeout=15,

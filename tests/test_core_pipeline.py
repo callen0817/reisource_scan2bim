@@ -442,6 +442,30 @@ class TestCorePipeline(unittest.TestCase):
             self.assertEqual(rep["doors"]["f1"], 1.0)
             self.assertEqual(rep["windows"]["f1"], 1.0)
 
+    def test_zip_wrapped_acc_rvt_unwrapper(self):
+        import zipfile
+        from scripts.batch_ingest_rvt import OLE2_MAGIC, _unwrap_if_zip_rvt
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # 1. Valid ACC Cloud-Published ZIP container wrapping host + linked OLE2 .rvt files
+            zip_rvt = os.path.join(tmpdir, "malibu_mep.rvt")
+            with zipfile.ZipFile(zip_rvt, "w") as zf:
+                zf.writestr("Malibu_MEP.rvt", OLE2_MAGIC + b"HOST_PAYLOAD_123456")
+                zf.writestr("Malibu_STR.rvt", OLE2_MAGIC + b"LINKED")
+            ok, note = _unwrap_if_zip_rvt(zip_rvt, "Malibu_MEP.rvt")
+            self.assertTrue(ok)
+            self.assertIn("UNWRAPPED_ZIP", note)
+            with open(zip_rvt, "rb") as f:
+                self.assertTrue(f.read().startswith(OLE2_MAGIC + b"HOST_PAYLOAD"))
+
+            # 2. Invalid non-OLE2 / non-ZIP file is cleanly rejected
+            bad_rvt = os.path.join(tmpdir, "corrupt.rvt")
+            with open(bad_rvt, "wb") as f:
+                f.write(b"NOT_A_REVIT_FILE")
+            ok_bad, note_bad = _unwrap_if_zip_rvt(bad_rvt, "corrupt.rvt")
+            self.assertFalse(ok_bad)
+            self.assertIn("NOT_OLE2", note_bad)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

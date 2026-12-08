@@ -481,6 +481,45 @@ def _run_in_revit():
     uiapp = __revit__  # noqa: F821
     app = uiapp.Application
 
+    # Auto-dismiss modal dialogs (e.g. unresolved external links, worksharing notices) & warnings
+    _dlg_handler = None
+    _fail_handler = None
+    try:
+        from System import EventHandler
+        from Autodesk.Revit.UI.Events import DialogBoxShowingEventArgs
+        from Autodesk.Revit.DB.Events import FailuresProcessingEventArgs
+        from Autodesk.Revit.DB import FailureProcessingResult
+
+        def _on_dialog(sender, args):
+            try:
+                did = str(getattr(args, "DialogId", "") or "")
+                # 1002 = "Ignore and continue opening the project" (avoid 1001 "Open Manage Links")
+                if "Unresolved_References" in did or "Missing" in did or "Links" in did:
+                    args.OverrideResult(1002)
+                    return
+                if "TaskDialog_Worksharing" in did or "Detach" in did:
+                    args.OverrideResult(1001)
+                    return
+                # Default OK (1) / Close (8)
+                args.OverrideResult(1)
+            except Exception:
+                pass
+
+        def _on_failures(sender, args):
+            try:
+                fa = args.GetFailuresAccessor()
+                fa.DeleteAllWarnings()
+                args.SetProcessingResult(FailureProcessingResult.Continue)
+            except Exception:
+                pass
+
+        _dlg_handler = EventHandler[DialogBoxShowingEventArgs](_on_dialog)
+        _fail_handler = EventHandler[FailuresProcessingEventArgs](_on_failures)
+        uiapp.DialogBoxShowing += _dlg_handler
+        app.FailuresProcessing += _fail_handler
+    except Exception:
+        pass
+
     # Support both `pyrevit run ... --models=...` (sets __models__) and interactive/single-model runs
     models = []
     try:
@@ -490,60 +529,70 @@ def _run_in_revit():
     except NameError:
         pass
 
-    if models:
-        from Autodesk.Revit.DB import (
-            BasicFileInfo,
-            DetachFromCentralOption,
-            ModelPathUtils,
-            OpenOptions,
-            WorksetConfiguration,
-            WorksetConfigurationOption,
-        )
-        for m_path in models:
-            slug = _safe_slug(os.path.splitext(os.path.basename(m_path))[0])
-            log_path = os.path.join(out_dir, "{0}_status.txt".format(slug))
-            doc = None
-            try:
-                opts = OpenOptions()
-                is_ws = False
+    try:
+        if models:
+            from Autodesk.Revit.DB import (
+                BasicFileInfo,
+                DetachFromCentralOption,
+                ModelPathUtils,
+                OpenOptions,
+                WorksetConfiguration,
+                WorksetConfigurationOption,
+            )
+            for m_path in models:
+                slug = _safe_slug(os.path.splitext(os.path.basename(m_path))[0])
+                log_path = os.path.join(out_dir, "{0}_status.txt".format(slug))
+                doc = None
                 try:
-                    bfi = BasicFileInfo.Extract(m_path)
-                    is_ws = bool(bfi.IsWorkshared)
-                except Exception:
+                    opts = OpenOptions()
+                    opts.Audit = False
                     is_ws = False
-                if is_ws:
-                    opts.DetachFromCentralOption = DetachFromCentralOption.DetachAndPreserveWorksets
-                    ws_cfg = WorksetConfiguration(WorksetConfigurationOption.OpenAllWorksets)
-                    opts.SetOpenWorksetsConfiguration(ws_cfg)
-                else:
-                    opts.DetachFromCentralOption = DetachFromCentralOption.DoNotDetach
-                mp = ModelPathUtils.ConvertUserVisiblePathToModelPath(m_path)
-                doc = app.OpenDocumentFile(mp, opts)
-                out_json = os.path.join(out_dir, "{0}_rvt_gt.json".format(slug))
+                    try:
+                        bfi = BasicFileInfo.Extract(m_path)
+                        is_ws = bool(bfi.IsWorkshared)
+                    except Exception:
+                        is_ws = False
+                    if is_ws:
+                        opts.DetachFromCentralOption = DetachFromCentralOption.DetachAndPreserveWorksets
+                        ws_cfg = WorksetConfiguration(WorksetConfigurationOption.OpenAllWorksets)
+                        opts.SetOpenWorksetsConfiguration(ws_cfg)
+                    else:
+                        opts.DetachFromCentralOption = DetachFromCentralOption.DoNotDetach
+                    mp = ModelPathUtils.ConvertUserVisiblePathToModelPath(m_path)
+                    doc = app.OpenDocumentFile(mp, opts)
+                    out_json = os.path.join(out_dir, "{0}_rvt_gt.json".format(slug))
+                    res = extract_revit_ground_truth(doc, out_json)
+                    with io.open(log_path, "w", encoding="utf-8") as lf:
+                        lf.write("OK {0}\n".format(json.dumps(res["counts"])))
+                except Exception:
+                    with io.open(log_path, "w", encoding="utf-8") as lf:
+                        lf.write("ERROR\n" + traceback.format_exc())
+                finally:
+                    if doc is not None:
+                        try:
+                            doc.Close(False)
+                        except Exception:
+                            pass
+        elif uiapp.ActiveUIDocument is not None and uiapp.ActiveUIDocument.Document is not None:
+            doc = uiapp.ActiveUIDocument.Document
+            slug = _safe_slug(doc.Title)
+            out_json = os.path.join(out_dir, "{0}_rvt_gt.json".format(slug))
+            log_path = os.path.join(out_dir, "{0}_status.txt".format(slug))
+            try:
                 res = extract_revit_ground_truth(doc, out_json)
                 with io.open(log_path, "w", encoding="utf-8") as lf:
                     lf.write("OK {0}\n".format(json.dumps(res["counts"])))
             except Exception:
                 with io.open(log_path, "w", encoding="utf-8") as lf:
                     lf.write("ERROR\n" + traceback.format_exc())
-            finally:
-                if doc is not None:
-                    try:
-                        doc.Close(False)
-                    except Exception:
-                        pass
-    elif uiapp.ActiveUIDocument is not None and uiapp.ActiveUIDocument.Document is not None:
-        doc = uiapp.ActiveUIDocument.Document
-        slug = _safe_slug(doc.Title)
-        out_json = os.path.join(out_dir, "{0}_rvt_gt.json".format(slug))
-        log_path = os.path.join(out_dir, "{0}_status.txt".format(slug))
+    finally:
         try:
-            res = extract_revit_ground_truth(doc, out_json)
-            with io.open(log_path, "w", encoding="utf-8") as lf:
-                lf.write("OK {0}\n".format(json.dumps(res["counts"])))
+            if _dlg_handler is not None:
+                uiapp.DialogBoxShowing -= _dlg_handler
+            if _fail_handler is not None:
+                app.FailuresProcessing -= _fail_handler
         except Exception:
-            with io.open(log_path, "w", encoding="utf-8") as lf:
-                lf.write("ERROR\n" + traceback.format_exc())
+            pass
 
 
 if __name__ == "__main__":
