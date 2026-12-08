@@ -559,6 +559,106 @@ class TestCorePipeline(unittest.TestCase):
         self.assertIn("duct", cats)
         self.assertGreaterEqual(len(runs), 2)
 
+    def test_pano_vision_ray_projection_and_multiview_fusion(self):
+        from core.pano_vision_fusion import (
+            CalibratedPanoView,
+            _equirect_to_rectilinear_views,
+            fuse_pano_detections_to_walls,
+        )
+        from core.spatial_extractor import AnalyticalWall
+
+        # Wall along Y=3.0 from X=0.0 to X=6.0 (normal=[0, -1] or [0, +1])
+        w_front = AnalyticalWall("W_FRONT", "Front Wall", [0.0, 3.0], [6.0, 3.0], base_z=0.0, height=2.8, raw_thickness=0.15, exact_as_built=True)
+        # Parallel occluded back wall at Y=5.0
+        w_back = AnalyticalWall("W_BACK", "Back Wall", [0.0, 5.0], [6.0, 5.0], base_z=0.0, height=2.8, raw_thickness=0.15, exact_as_built=True)
+        # Pre-existing LiDAR opening on W_FRONT at u=4.5m to test vision corroboration (no duplicate)
+        w_front.add_opening("OP_LIDAR_1", "LiDAR Window", 4.5, 1.1, 1.2, 0.9, "Window")
+
+        # Two ASTM E57 pinhole cameras looking along +Y (cam +X=+X_w, +Y=+Z_w, -Z=+Y_w => R col2=[0,-1,0])
+        R_look_y = np.array([
+            [1.0, 0.0,  0.0],
+            [0.0, 0.0, -1.0],
+            [0.0, 1.0,  0.0],
+        ], dtype=float)
+        v1 = CalibratedPanoView("v1", "st1", np.array([2.0, 0.5, 1.5]), R_look_y, 1024, 1024, 512.0, 512.0, 512.0, 512.0)
+        v2 = CalibratedPanoView("v2", "st2", np.array([3.2, 0.7, 1.5]), R_look_y, 1024, 1024, 512.0, 512.0, 512.0, 512.0)
+
+        # Project a real closed door on W_FRONT at X in [1.55, 2.45], Z in [0.0, 2.05] into both cameras
+        def _box_for_rect(view, x0, x1, y_wall, z0, z1, sem, conf):
+            pts = [
+                view.project_world_point([x0, y_wall, z1]),
+                view.project_world_point([x1, y_wall, z0]),
+            ]
+            us = [p[0] for p in pts]
+            vs = [p[1] for p in pts]
+            return {"x1": min(us), "y1": min(vs), "x2": max(us), "y2": max(vs), "semantic": sem, "conf": conf}
+
+        det_d1 = _box_for_rect(v1, 1.55, 2.45, 3.0, 0.0, 2.05, "Door", 0.24)
+        det_d2 = _box_for_rect(v2, 1.55, 2.45, 3.0, 0.0, 2.05, "Door", 0.23)
+        # Corroborate existing LiDAR window at u=4.5 (X in [3.95, 5.05], Z in [0.9, 2.1])
+        det_w2 = _box_for_rect(v2, 3.95, 5.05, 3.0, 0.9, 2.1, "Window", 0.55)
+        # Single weak false positive at u=0.8 (must be rejected)
+        det_fp = _box_for_rect(v1, 0.5, 1.1, 3.0, 0.0, 2.0, "Door", 0.19)
+
+        stats = fuse_pano_detections_to_walls(
+            [w_front, w_back],
+            [(v1, [det_d1, det_fp]), (v2, [det_d2, det_w2])],
+            floor_z=0.0,
+            ceiling_z=2.8,
+        )
+        self.assertEqual(stats["added_doors"], 1)
+        self.assertEqual(stats["verified_lidar"], 1)
+        self.assertEqual(len(w_back.openings), 0)  # Occluded back wall gets 0 leaks
+        doors = [o for o in w_front.openings if o["type"] == "Door"]
+        wins = [o for o in w_front.openings if o["type"] == "Window"]
+        self.assertEqual(len(doors), 1)
+        self.assertAlmostEqual(doors[0]["offset"], 2.00, delta=0.08)
+        self.assertAlmostEqual(doors[0]["width"], 0.90, delta=0.08)
+        self.assertEqual(len(wins), 1)  # Corroborated, not duplicated
+        self.assertTrue(wins[0].get("vision_verified"))
+
+        # Verify equirectangular -> rectilinear slicing preserves 6 valid horizontal views
+        eq_dummy = np.zeros((256, 512, 3), dtype=np.uint8)
+        crops = _equirect_to_rectilinear_views(eq_dummy, np.array([0.0, 0.0, 1.5]), np.eye(3), "eq0", n_yaw=6, out_size=128)
+        self.assertEqual(len(crops), 6)
+        self.assertTrue(all(v.is_horizontal_view() and img.shape == (128, 128, 3) for v, img in crops))
+
+    def test_camera_guided_and_indoor_story_detection(self):
+        from core.spatial_extractor import detect_building_stories
+
+        rng = np.random.default_rng(123)
+        # Huge exterior yard at Z=-1.4m (20,000 points, no ceiling above!)
+        yard = np.column_stack([rng.uniform(-40, 40, 20000), rng.uniform(-40, 40, 20000), rng.normal(-1.4, 0.02, 20000)])
+        yard_n = np.tile([0.0, 0.0, 1.0], (len(yard), 1))
+
+        # 2-story indoor house inside X=[0,10], Y=[0,10]: L1 Z=0.0..2.5, L2 Z=2.7..5.2
+        def _slab(z, nz, n=2500):
+            p = np.column_stack([rng.uniform(0, 10, n), rng.uniform(0, 10, n), rng.normal(z, 0.015, n)])
+            return p, np.tile([0.0, 0.0, nz], (n, 1))
+
+        f1, f1n = _slab(0.0, 1.0)
+        c1, c1n = _slab(2.5, -1.0)
+        f2, f2n = _slab(2.7, 1.0)
+        c2, c2n = _slab(5.2, -1.0)
+        xyz = np.vstack([yard, f1, c1, f2, c2])
+        nor = np.vstack([yard_n, f1n, c1n, f2n, c2n])
+
+        # 1. Pure LiDAR (no cameras): indoor ceiling-covered filter must ignore exterior yard and find BOTH stories
+        stories_lidar = detect_building_stories(xyz, normals=nor, navvis_index=None)
+        self.assertEqual(len(stories_lidar), 2)
+        self.assertAlmostEqual(stories_lidar[0]["floor_z"], 0.0, delta=0.15)
+        self.assertAlmostEqual(stories_lidar[1]["floor_z"], 2.7, delta=0.15)
+
+        # 2. Camera-guided (E57/NavVis tripod poses at Z=1.5m & Z=4.2m): must also recover BOTH stories
+        cam_panos = (
+            [{"global_pose": [float(x), 5.0, 1.50]} for x in np.linspace(1.5, 8.5, 8)]
+            + [{"global_pose": [float(x), 5.0, 4.20]} for x in np.linspace(1.5, 8.5, 8)]
+        )
+        stories_cam = detect_building_stories(xyz, normals=nor, navvis_index={"panos": cam_panos, "site_floors": []})
+        self.assertEqual(len(stories_cam), 2)
+        self.assertAlmostEqual(stories_cam[0]["floor_z"], 0.0, delta=0.15)
+        self.assertAlmostEqual(stories_cam[1]["floor_z"], 2.7, delta=0.15)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

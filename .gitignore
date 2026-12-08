@@ -35,6 +35,12 @@ ENV/
 *.npz
 *.pcap
 *.bag
+*.bundle
+
+# Pretrained vision/ML model weights
+*.pt
+*.pth
+*.onnx
 
 # Large 3D / BIM binary deliverables
 *.blend1

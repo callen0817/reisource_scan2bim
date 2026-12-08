@@ -351,7 +351,16 @@ def ingest_navvis_bundle(bundle_path, out_index_json):
     return None
 
 
-def run_scan_pipeline(e57_path, bundle_path=None, project_name="2525_Belmont", out_dir=None, voxel_size=0.05):
+def run_scan_pipeline(
+    e57_path,
+    bundle_path=None,
+    project_name="2525_Belmont",
+    out_dir=None,
+    voxel_size=0.05,
+    pano_source=None,
+    enable_vision=True,
+    vision_cache_path=None,
+):
     t0 = time.time()
     if out_dir is None:
         out_dir = os.path.join(REPO_ROOT, "data")
@@ -382,16 +391,48 @@ def run_scan_pipeline(e57_path, bundle_path=None, project_name="2525_Belmont", o
                 f"      Unified {navvis_index['total_panoramas']} panoramas across {navvis_index['datasets_count']} walk(s)."
             )
 
+    pano_views_with_dets = None
+    resolved_pano = pano_source or (bundle_path if (bundle_path and os.path.exists(bundle_path)) else None)
+    if enable_vision and not resolved_pano and resolved_cloud.lower().endswith(".e57"):
+        try:
+            from core.pano_vision_fusion import has_e57_images2d
+            if has_e57_images2d(resolved_cloud):
+                resolved_pano = resolved_cloud
+        except Exception:
+            pass
+    if enable_vision and resolved_pano and os.path.exists(resolved_pano):
+        try:
+            from core.pano_vision_fusion import run_pano_vision_detection
+            cache_fp = vision_cache_path or os.path.join(out_dir, f"{slug}_pano_detections.json")
+            print(f"[2a/4] Running Tri-Modal Panorama Vision Detection: {os.path.basename(resolved_pano)}")
+            pano_views_with_dets, pano_index = run_pano_vision_detection(
+                resolved_pano,
+                navvis_index=navvis_index,
+                cache_json_path=cache_fp,
+            )
+            n_dets = sum(len(d) for _, d in pano_views_with_dets)
+            print(f"      Detected {n_dets} architectural vision boxes across {len(pano_views_with_dets)} calibrated views.")
+            if navvis_index is None and pano_index and pano_index.get("panos"):
+                navvis_index = pano_index
+        except Exception as exc:
+            print(f"      [Info] Panorama vision detection skipped: {exc}")
+
     print(f"[2b/4] Running SpatialBIMExtractor (voxel_size={voxel_size}m, exact_as_built=True)...")
     extractor = SpatialBIMExtractor(target_lod=300, voxel_size=voxel_size, exact_as_built=True)
-    manifest = extractor.extract_from_pointcloud(cloud_data, site_name=project_name, navvis_index=navvis_index)
+    manifest = extractor.extract_from_pointcloud(
+        cloud_data,
+        site_name=project_name,
+        navvis_index=navvis_index,
+        pano_views_with_dets=pano_views_with_dets,
+    )
     manifest["source_point_cloud"] = os.path.abspath(resolved_cloud)
 
     if navvis_index:
+        src_pano_path = bundle_path or resolved_pano
         manifest["navvis_bundle"] = {
-            "bundle_path": os.path.abspath(bundle_path),
-            "datasets_count": navvis_index["datasets_count"],
-            "total_panoramas": navvis_index["total_panoramas"],
+            "bundle_path": os.path.abspath(src_pano_path) if src_pano_path else None,
+            "datasets_count": navvis_index.get("datasets_count", 1),
+            "total_panoramas": navvis_index.get("total_panoramas", 0),
             "index_json": index_path,
         }
 
@@ -455,6 +496,8 @@ def main():
     parser.add_argument("--project", default="2525_Belmont", help="Project name")
     parser.add_argument("--out-dir", default=os.path.join(REPO_ROOT, "data"), help="Output directory")
     parser.add_argument("--voxel-size", type=float, default=0.05, help="Voxel decimation grid size in meters")
+    parser.add_argument("--pano-source", default=None, help="Optional .e57 (with images2D) or NavVis .bundle for panorama vision fusion")
+    parser.add_argument("--no-vision", action="store_true", help="Disable GPU panorama vision detection")
     args = parser.parse_args()
 
     run_scan_pipeline(
@@ -463,6 +506,8 @@ def main():
         project_name=args.project,
         out_dir=args.out_dir,
         voxel_size=args.voxel_size,
+        pano_source=args.pano_source,
+        enable_vision=not args.no_vision,
     )
 
 

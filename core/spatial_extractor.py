@@ -233,11 +233,14 @@ def detect_building_stories(xyz, normals=None, navvis_index=None):
     stories = []
     site_floors = (navvis_index or {}).get("site_floors") or []
     fp_pts = []
+    has_footprint_pose = False
     if navvis_index and navvis_index.get("panos"):
         for p in navvis_index["panos"]:
-            fp = p.get("footprint_pose") or p.get("global_pose")
-            if fp and len(fp) >= 3:
-                fp_pts.append(fp)
+            if p.get("footprint_pose") and len(p["footprint_pose"]) >= 3:
+                fp_pts.append(p["footprint_pose"])
+                has_footprint_pose = True
+            elif p.get("global_pose") and len(p["global_pose"]) >= 3:
+                fp_pts.append(p["global_pose"])
     fp_pts = np.array(fp_pts, dtype=float) if fp_pts else np.empty((0, 3), dtype=float)
 
     if site_floors:
@@ -282,6 +285,78 @@ def detect_building_stories(xyz, normals=None, navvis_index=None):
                     "ceiling_z": float(ceil_z),
                 })
 
+    # Camera-pose guided story detection (when E57 images2D or NavVis poses exist without site_model.json)
+    if not stories and len(fp_pts) >= 5:
+        # Deduplicate co-located stations (e.g. 6 cubemap faces per scan station)
+        uniq_st = np.unique(np.round(fp_pts, 1), axis=0)
+        if len(uniq_st) >= 4:
+            st_z = uniq_st[:, 2]
+            cz_min, cz_max = float(np.min(st_z)), float(np.max(st_z))
+            if cz_max - cz_min >= 1.25:
+                c_bins = max(6, int(np.ceil((cz_max - cz_min + 0.6) / 0.35)))
+                chist, cedges = np.histogram(st_z, bins=c_bins, range=(cz_min - 0.3, cz_max + 0.3))
+                ccenters = 0.5 * (cedges[:-1] + cedges[1:])
+                csmooth = np.convolve(chist.astype(float), [0.25, 0.5, 0.25], mode="same")
+                min_st = max(2.0, 0.05 * len(uniq_st))
+                cam_z_peaks = []
+                for ci in np.argsort(csmooth)[::-1]:
+                    if csmooth[ci] < min_st:
+                        break
+                    zc = float(ccenters[ci])
+                    if all(abs(zc - p) >= 1.25 for p in cam_z_peaks):
+                        cam_z_peaks.append(zc)
+                cam_z_peaks.sort()
+            else:
+                cam_z_peaks = [float(np.median(st_z))]
+
+            f_mask_n = (normals[:, 2] > 0.75) if (normals is not None and len(normals) == len(xyz)) else np.ones(len(xyz), dtype=bool)
+            c_mask_n = (normals[:, 2] < -0.75) if (normals is not None and len(normals) == len(xyz)) else np.ones(len(xyz), dtype=bool)
+            cand_stories = []
+            for idx, zc in enumerate(cam_z_peaks):
+                near_cam = uniq_st[np.abs(st_z - zc) <= 0.60]
+                if len(near_cam) == 0:
+                    continue
+                x_lo, x_hi = float(np.min(near_cam[:, 0])) - 6.0, float(np.max(near_cam[:, 0])) + 6.0
+                y_lo, y_hi = float(np.min(near_cam[:, 1])) - 6.0, float(np.max(near_cam[:, 1])) + 6.0
+                in_xy = (xyz[:, 0] >= x_lo) & (xyz[:, 0] <= x_hi) & (xyz[:, 1] >= y_lo) & (xyz[:, 1] <= y_hi)
+                loc_f_z = z_vals[in_xy & f_mask_n]
+                loc_c_z = z_vals[in_xy & c_mask_n]
+                if len(loc_f_z) < 100:
+                    loc_f_z = z_vals[in_xy]
+                if len(loc_c_z) < 100:
+                    loc_c_z = z_vals[in_xy]
+
+                if has_footprint_pose:
+                    f_lo, f_hi = zc - 0.55, zc + 0.35
+                else:
+                    f_lo, f_hi = zc - 1.95, zc - 0.85
+                f_z = _find_strongest_z_peak(loc_f_z, f_lo, f_hi)
+                if f_z is None:
+                    f_z = round(zc if has_footprint_pose else (zc - 1.50), 3)
+
+                # For vertically stacked stories (>= 2.1m above), cap ceiling below next floor;
+                # for split-level adjacent wings (< 2.1m Z offset), allow full local ceiling height!
+                stacked_next = [p for p in cam_z_peaks[idx + 1 :] if (p - zc) >= 2.10]
+                next_cam = stacked_next[0] if stacked_next else None
+                c_lo = f_z + 2.00
+                c_hi = min(f_z + 4.40, (next_cam - (0.10 if has_footprint_pose else 1.25)) if next_cam is not None else (f_z + 4.40))
+                if c_hi <= c_lo + 0.15:
+                    c_hi = f_z + 3.00
+                c_z = _find_strongest_z_peak(loc_c_z, c_lo, c_hi) or round(min(c_hi, f_z + 2.65), 3)
+                if np.count_nonzero(in_xy & (z_vals >= f_z - 0.2) & (z_vals <= c_z + 0.2)) >= 300:
+                    cand_stories.append({"floor_z": float(f_z), "ceiling_z": float(c_z)})
+
+            # Deduplicate stories whose detected floors collapsed within 1.2m
+            for st in sorted(cand_stories, key=lambda s: s["floor_z"]):
+                if all(abs(st["floor_z"] - prev["floor_z"]) >= 1.20 for prev in stories):
+                    idx = len(stories)
+                    stories.append({
+                        "id": f"Level_{idx:02d}",
+                        "name": f"Level_{idx:02d}" if len(cand_stories) > 1 else "00_Ground_Floor",
+                        "floor_z": st["floor_z"],
+                        "ceiling_z": st["ceiling_z"],
+                    })
+
     if not stories:
         span = z_max - z_min
         if span <= 4.8:
@@ -293,24 +368,60 @@ def detect_building_stories(xyz, normals=None, navvis_index=None):
                 "ceiling_z": float(c_z),
             })
         else:
+            # Filter out exterior yard/terrain/roof points that have no indoor ceiling 1.85..4.80m above them
+            indoor_floor_z = floor_z_pts
+            if normals is not None and len(normals) == len(xyz):
+                up_mask = normals[:, 2] > 0.78
+                dn_mask = normals[:, 2] < -0.78
+                if np.count_nonzero(up_mask) >= 300 and np.count_nonzero(dn_mask) >= 300:
+                    up_xyz = xyz[up_mask]
+                    dn_xyz = xyz[dn_mask]
+                    # 1.0m XY cell lookup of ceiling Z values
+                    cell_sz = 1.0
+                    c_gx = np.floor(dn_xyz[:, 0] / cell_sz).astype(np.int64)
+                    c_gy = np.floor(dn_xyz[:, 1] / cell_sz).astype(np.int64)
+                    # Pack (gx, gy) into 64-bit keys and compute per-cell max & min ceiling Z
+                    c_keys = (c_gx << 32) ^ (c_gy & 0xFFFFFFFF)
+                    order = np.argsort(c_keys)
+                    sk = c_keys[order]
+                    sz = dn_xyz[order, 2]
+                    uniq_k, start_idx = np.unique(sk, return_index=True)
+                    cell_cmax = np.maximum.reduceat(sz, start_idx)
+                    cell_cmin = np.minimum.reduceat(sz, start_idx)
+
+                    f_gx = np.floor(up_xyz[:, 0] / cell_sz).astype(np.int64)
+                    f_gy = np.floor(up_xyz[:, 1] / cell_sz).astype(np.int64)
+                    f_keys = (f_gx << 32) ^ (f_gy & 0xFFFFFFFF)
+                    pos = np.searchsorted(uniq_k, f_keys)
+                    valid_k = (pos < len(uniq_k)) & (uniq_k[np.minimum(pos, len(uniq_k) - 1)] == f_keys)
+                    has_ceil = np.zeros(len(up_xyz), dtype=bool)
+                    if np.any(valid_k):
+                        idx_v = pos[valid_k]
+                        fz_v = up_xyz[valid_k, 2]
+                        has_ceil[valid_k] = (
+                            ((cell_cmax[idx_v] - fz_v) >= 1.85) & ((cell_cmin[idx_v] - fz_v) <= 4.80)
+                        )
+                    if np.count_nonzero(has_ceil) >= 400:
+                        indoor_floor_z = up_xyz[has_ceil, 2]
+
             bins = max(40, int(np.ceil(span / 0.04)))
-            hist, edges = np.histogram(floor_z_pts, bins=bins, range=(z_min, z_max))
+            hist, edges = np.histogram(indoor_floor_z, bins=bins, range=(z_min, z_max))
             centers = 0.5 * (edges[:-1] + edges[1:])
             smooth = np.convolve(hist.astype(float), [0.25, 0.5, 0.25], mode="same")
             nonzero = smooth[smooth > 0]
             baseline = float(np.median(nonzero)) if len(nonzero) > 0 else 0.0
-            min_pk = max(baseline * 3.0, float(smooth.max()) * 0.16)
+            min_pk = max(baseline * 2.5, float(smooth.max()) * 0.09)
             slab_peaks = []
             for i in np.argsort(smooth)[::-1]:
                 if smooth[i] < min_pk:
                     break
                 zc = float(centers[i])
-                if all(abs(zc - p) >= 2.4 for p in slab_peaks):
+                if all(abs(zc - p) >= 2.20 for p in slab_peaks):
                     slab_peaks.append(zc)
             slab_peaks.sort()
 
             if len(slab_peaks) < 2:
-                f_z, c_z, _ = detect_elevation_datums(z_vals, floor_z_pts=floor_z_pts, ceil_z_pts=ceil_z_pts)
+                f_z, c_z, _ = detect_elevation_datums(z_vals, floor_z_pts=indoor_floor_z, ceil_z_pts=ceil_z_pts)
                 stories.append({"id": "Level_00", "name": "00_Ground_Floor", "floor_z": float(f_z), "ceiling_z": float(c_z)})
             else:
                 for idx in range(len(slab_peaks)):
@@ -326,13 +437,13 @@ def detect_building_stories(xyz, normals=None, navvis_index=None):
                     if np.count_nonzero((z_vals >= f_z - 0.2) & (z_vals <= c_z + 0.2)) >= 300:
                         stories.append({"id": f"Level_{idx:02d}", "name": f"Level_{idx:02d}", "floor_z": float(f_z), "ceiling_z": float(c_z)})
                 if not stories:
-                    f_z, c_z, _ = detect_elevation_datums(z_vals, floor_z_pts=floor_z_pts, ceil_z_pts=ceil_z_pts)
+                    f_z, c_z, _ = detect_elevation_datums(z_vals, floor_z_pts=indoor_floor_z, ceil_z_pts=ceil_z_pts)
                     stories.append({"id": "Level_00", "name": "00_Ground_Floor", "floor_z": float(f_z), "ceiling_z": float(c_z)})
 
-    # Populate next_floor_z for structural beam plenum detection
+    # Populate next_floor_z for structural beam plenum detection (never clip below own ceiling_z on split-level wings)
     for idx, st in enumerate(stories):
         if idx + 1 < len(stories):
-            st["next_floor_z"] = stories[idx + 1]["floor_z"]
+            st["next_floor_z"] = max(st["ceiling_z"] + 0.15, stories[idx + 1]["floor_z"])
         else:
             st["next_floor_z"] = st["ceiling_z"] + 0.45
 
@@ -1885,10 +1996,11 @@ class SpatialBIMExtractor:
         self.exact_as_built = bool(exact_as_built)
         self.segmenter = PretrainedSegmenter(backend=seg_backend)
 
-    def extract_from_pointcloud(self, cloud_data, site_name="Site", navvis_index=None):
+    def extract_from_pointcloud(self, cloud_data, site_name="Site", navvis_index=None, pano_views_with_dets=None):
         """
         cloud_data: dict with 'xyz' (N, 3), optional 'normals' (N, 3), optional 'rgb' (N, 3)
-        navvis_index: optional unified NavVis index dict (site_floors + 6-DoF/footprint poses)
+        navvis_index: optional unified NavVis or E57 pose index dict (site_floors + 6-DoF/footprint poses)
+        pano_views_with_dets: optional list of (CalibratedPanoView, detections) for tri-modal wall opening fusion
         Returns a structured multi-story BIM manifest with Levels, Slabs, Ceilings, Walls,
         Structural Columns, Structural Beams, Doors, Windows, Spaces, and QA metrics.
         """
@@ -2047,6 +2159,15 @@ class SpatialBIMExtractor:
                 if w.wall_type != "LowDivider":
                     _detect_wall_openings_2d(w, st_xyz, floor_z, ceiling_z)
             walls = extend_wall_endpoints_for_closure(walls, max_extension=0.65)
+            vision_stats = None
+            if pano_views_with_dets:
+                try:
+                    from core.pano_vision_fusion import fuse_pano_detections_to_walls
+                    vision_stats = fuse_pano_detections_to_walls(
+                        walls, pano_views_with_dets, floor_z=floor_z, ceiling_z=ceiling_z
+                    )
+                except Exception as exc:
+                    vision_stats = {"error": str(exc)}
             joins = mitre_wall_network(walls)
 
             for w in walls:
@@ -2074,6 +2195,9 @@ class SpatialBIMExtractor:
                         "sill_z": op["sill_z"],
                         "pos": [round(float(loc_2d[0]), 3), round(float(loc_2d[1]), 3), round(op["sill_z"], 3)],
                     }
+                    for meta_k in ("source", "vision_verified", "vision_views", "vision_conf"):
+                        if meta_k in op:
+                            op_entry[meta_k] = op[meta_k]
                     if op["type"] == "Window":
                         windows.append(op_entry)
                     else:
@@ -2152,6 +2276,8 @@ class SpatialBIMExtractor:
                 "wall_cloud_recall_10cm": recall,
                 "mean_surface_support": round(float(np.mean([getattr(w, "surface_support", 1.0) for w in walls])), 3) if walls else 0.0,
             }
+            if vision_stats:
+                qa_metrics[lvl_name]["vision_fusion"] = vision_stats
 
         if len(stories) == 1:
             levels.append({"id": "Level_01", "name": "01_Ceiling_Level", "elevation": stories[0]["ceiling_z"]})

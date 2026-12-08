@@ -132,6 +132,33 @@ def get_door_width_catalog(corpus_path=DEFAULT_CORPUS_PATH):
     return base
 
 
+def get_door_priors(corpus_path=DEFAULT_CORPUS_PATH):
+    """Returns empirical door width/height bounds & medians (in meters) from ingested corpus."""
+    defaults = {
+        "width_min": 0.54,
+        "width_median": 0.914,
+        "width_max": 2.40,
+        "height_min": 1.85,
+        "height_median": 2.134,
+        "height_max": 2.60,
+    }
+    corpus = load_learned_corpus(corpus_path)
+    if not corpus:
+        return defaults
+    dist = corpus.get("distributions", {})
+    dw = dist.get("door_width_m", {})
+    dh = dist.get("door_height_m", {})
+    if dw.get("count", 0) >= 5:
+        defaults["width_min"] = max(0.50, round(float(dw["p10"]) - 0.08, 3))
+        defaults["width_median"] = round(float(dw["median"]), 3)
+        defaults["width_max"] = max(2.20, round(float(dw["p90"]) + 0.60, 3))
+    if dh.get("count", 0) >= 5:
+        defaults["height_min"] = max(1.80, round(float(dh["p10"]) - 0.10, 3))
+        defaults["height_median"] = round(float(dh["median"]), 3)
+        defaults["height_max"] = min(2.85, max(2.40, round(float(dh["p90"]) + 0.25, 3)))
+    return defaults
+
+
 def get_window_priors(corpus_path=DEFAULT_CORPUS_PATH):
     """Returns empirical window sill/height/width priors (in meters)."""
     defaults = {
