@@ -704,6 +704,30 @@ class TestCorePipeline(unittest.TestCase):
         self.assertAlmostEqual(stories_cam[0]["floor_z"], 0.0, delta=0.15)
         self.assertAlmostEqual(stories_cam[1]["floor_z"], 2.7, delta=0.15)
 
+    def test_wall_graph_dedup_camera_doorway_and_mullion_bays(self):
+        import cv2
+        from core.pano_vision_fusion import estimate_window_mullion_bays
+        from core.spatial_extractor import AnalyticalWall, refine_wall_graph_with_camera_rays
+
+        # 1. Parallel split-wall deduplication + camera trajectory doorway carving
+        w1 = AnalyticalWall("W1", "Main Wall", [0.0, 2.0], [6.0, 2.0], base_z=0.0, height=2.7, raw_thickness=0.12, exact_as_built=True)
+        w2 = AnalyticalWall("W2", "Split Face", [0.5, 2.18], [5.5, 2.18], base_z=0.0, height=2.7, raw_thickness=0.10, exact_as_built=True)
+        # Camera walks straight through wall at X=3.0 from Y=1.2 -> Y=2.8
+        cam_xy = np.array([[3.0, 1.2], [3.0, 2.8]], dtype=float)
+        refined = refine_wall_graph_with_camera_rays([w1, w2], story_camera_xy=cam_xy, floor_z=0.0, ceiling_z=2.7)
+        self.assertEqual(len(refined), 1)
+        self.assertGreater(refined[0].thickness, 0.15)
+        t_doors = [o for o in refined[0].openings if o.get("source") == "camera_trajectory"]
+        self.assertEqual(len(t_doors), 1)
+        self.assertAlmostEqual(t_doors[0]["offset"], 3.0, delta=0.05)
+
+        # 2. Synthetic 3-bay window with 2 interior vertical dark mullions -> must detect 3 bays!
+        win_img = np.full((200, 300, 3), 230, dtype=np.uint8)
+        win_img[:, 98:104] = 30
+        win_img[:, 198:204] = 30
+        bays = estimate_window_mullion_bays(win_img, 0, 0, 300, 200)
+        self.assertEqual(bays, 3)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

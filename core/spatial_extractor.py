@@ -1989,6 +1989,101 @@ def extract_custom_elements(
     return custom_elements
 
 
+def refine_wall_graph_with_camera_rays(walls, story_camera_xy=None, floor_z=0.0, ceiling_z=2.7, max_parallel_gap=0.34):
+    """
+    Global wall-graph topology refinement:
+    1. Merges parallel duplicate/split walls on the same story (within `max_parallel_gap`
+       perpendicular distance and >= 55% longitudinal overlap) into a single exact-thickness
+       wall while preserving all hosted openings.
+    2. Uses consecutive camera trajectory segments (`dist <= 2.8m`) physically crossing through
+       a wall interior to carve/verify open walkthrough Doorways where no opening existed yet.
+    """
+    if not walls:
+        return walls
+
+    # 1. Parallel split-wall deduplication (keeps longer wall, widens thickness if double-sided)
+    sorted_w = sorted(walls, key=lambda w: w.length, reverse=True)
+    merged_flags = [False] * len(sorted_w)
+    kept = []
+    for i, wi in enumerate(sorted_w):
+        if merged_flags[i]:
+            continue
+        if wi.wall_type == "LowDivider":
+            kept.append(wi)
+            continue
+        for j in range(i + 1, len(sorted_w)):
+            if merged_flags[j]:
+                continue
+            wj = sorted_w[j]
+            if wj.wall_type == "LowDivider":
+                continue
+            if abs(float(np.dot(wi.direction, wj.direction))) < 0.96:
+                continue
+            # Perpendicular distance between centerlines
+            perp_s = abs(float(np.dot(wj.start - wi.start, wi.normal)))
+            perp_e = abs(float(np.dot(wj.end - wi.start, wi.normal)))
+            perp_d = 0.5 * (perp_s + perp_e)
+            if perp_d > max(max_parallel_gap, 0.5 * (wi.thickness + wj.thickness) + 0.14):
+                continue
+            u0 = float(np.dot(wj.start - wi.start, wi.direction))
+            u1 = float(np.dot(wj.end - wi.start, wi.direction))
+            lo, hi = min(u0, u1), max(u0, u1)
+            ov = min(wi.length, hi) - max(0.0, lo)
+            if ov < 0.55 * max(0.2, wj.length):
+                continue
+            # Merge wj into wi: adopt combined thickness if it spans both faces, transfer unique openings
+            comb_thk = float(np.clip(perp_d + 0.5 * (wi.thickness + wj.thickness), wi.thickness, 0.60))
+            if comb_thk > wi.thickness and perp_d >= 0.08:
+                wi.thickness = round(comb_thk, 3)
+            for op in wj.openings:
+                op_pt = wj.start + wj.direction * float(op["offset"])
+                u_on_i = float(np.dot(op_pt - wi.start, wi.direction))
+                if 0.15 <= u_on_i <= wi.length - 0.15:
+                    if all(abs(float(ex["offset"]) - u_on_i) > 0.55 for ex in wi.openings):
+                        new_op = dict(op)
+                        new_op["offset"] = round(u_on_i, 3)
+                        wi.openings.append(new_op)
+            merged_flags[j] = True
+        kept.append(wi)
+
+    # 2. Camera walk-through trajectory doorway verification
+    if story_camera_xy is not None and len(story_camera_xy) >= 2:
+        pts = np.asarray(story_camera_xy, dtype=float)
+        story_h = max(2.0, ceiling_z - floor_z)
+        door_h = round(min(2.134, story_h - 0.15), 3)
+        for k in range(len(pts) - 1):
+            p0, p1 = pts[k], pts[k + 1]
+            seg_v = p1 - p0
+            seg_len = float(np.linalg.norm(seg_v))
+            if seg_len < 0.25 or seg_len > 2.80:
+                continue
+            for w in kept:
+                if w.wall_type == "LowDivider" or w.length < 0.90:
+                    continue
+                # 2D segment-segment intersection: p0 + t*seg_v = w.start + u*w.direction
+                det = float(seg_v[0] * (-w.direction[1]) - seg_v[1] * (-w.direction[0]))
+                if abs(det) < 1e-6:
+                    continue
+                rhs = w.start - p0
+                t = float((rhs[0] * (-w.direction[1]) - rhs[1] * (-w.direction[0])) / det)
+                u = float((seg_v[0] * rhs[1] - seg_v[1] * rhs[0]) / det)
+                if 0.08 <= t <= 0.92 and 0.35 <= u <= w.length - 0.35:
+                    if all(abs(float(ex["offset"]) - u) > 0.65 for ex in w.openings):
+                        op_idx = len(w.openings) + 1
+                        w.add_opening(
+                            opening_id=f"OP_{w.wall_id}_T{op_idx}",
+                            name=f"Trajectory Door {w.wall_id}_{op_idx}",
+                            offset_from_start=round(u, 3),
+                            width=0.914,
+                            height=door_h,
+                            sill_z=floor_z,
+                            opening_type="Door",
+                        )
+                        w.openings[-1]["source"] = "camera_trajectory"
+
+    return kept
+
+
 class SpatialBIMExtractor:
     def __init__(self, target_lod=300, voxel_size=0.05, exact_as_built=True, seg_backend="auto"):
         self.target_lod = target_lod
@@ -2053,6 +2148,7 @@ class SpatialBIMExtractor:
         mep_fittings = []
         custom_elements = []
         casework = []
+        plumbing_fixtures = []
         doors = []
         windows = []
         spaces = []
@@ -2160,6 +2256,9 @@ class SpatialBIMExtractor:
                 if w.wall_type != "LowDivider":
                     _detect_wall_openings_2d(w, st_xyz, floor_z, ceiling_z)
             walls = extend_wall_endpoints_for_closure(walls, max_extension=0.65)
+            walls = refine_wall_graph_with_camera_rays(
+                walls, story_camera_xy=story_nv_xy, floor_z=floor_z, ceiling_z=ceiling_z
+            )
             vision_stats = None
             if pano_views_with_dets:
                 try:
@@ -2196,7 +2295,7 @@ class SpatialBIMExtractor:
                         "sill_z": op["sill_z"],
                         "pos": [round(float(loc_2d[0]), 3), round(float(loc_2d[1]), 3), round(op["sill_z"], 3)],
                     }
-                    for meta_k in ("source", "vision_verified", "vision_views", "vision_conf"):
+                    for meta_k in ("source", "vision_verified", "vision_views", "vision_conf", "mullion_bays", "mullion_spacing_m", "subtype"):
                         if meta_k in op:
                             op_entry[meta_k] = op[meta_k]
                     target_list = windows if op["type"] == "Window" else doors
@@ -2270,10 +2369,13 @@ class SpatialBIMExtractor:
             )
             custom_elements.extend(st_custom)
 
-            # 5c. Depth-Backprojected 3D Vision Casework (from NavVis .nvr 24-bit depth maps)
+            # 5c. Depth-Backprojected 3D Vision Casework & Plumbing Fixtures (from NavVis .nvr 24-bit depth maps)
             if pano_views_with_dets:
                 try:
-                    from core.pano_vision_fusion import extract_casework_from_pano_detections
+                    from core.pano_vision_fusion import (
+                        extract_casework_from_pano_detections,
+                        extract_plumbing_from_pano_detections,
+                    )
                     st_cw = extract_casework_from_pano_detections(
                         pano_views_with_dets,
                         floor_z=floor_z,
@@ -2284,6 +2386,16 @@ class SpatialBIMExtractor:
                         casework_id_offset=len(casework),
                     )
                     casework.extend(st_cw)
+                    st_plm = extract_plumbing_from_pano_detections(
+                        pano_views_with_dets,
+                        floor_z=floor_z,
+                        ceiling_z=ceiling_z,
+                        dominant_angle=dominant_angle,
+                        level_id=lvl_id,
+                        level_name=lvl_name,
+                        fixture_id_offset=len(plumbing_fixtures),
+                    )
+                    plumbing_fixtures.extend(st_plm)
                 except Exception:
                     pass
 
@@ -2341,7 +2453,7 @@ class SpatialBIMExtractor:
             "windows": windows,
             "spaces": spaces,
             "qa_metrics": qa_metrics,
-            "plumbing_fixtures": [],
+            "plumbing_fixtures": plumbing_fixtures,
             "casework": casework,
         }
 

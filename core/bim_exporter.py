@@ -244,8 +244,58 @@ def build_model(doc):
 
     doc.Regenerate()
 
-    # 3. Doors
+    # 3. Doors (exact-dimension parametric duplicated FamilyTypes)
+    def _set_param_ft(elem, bips, val_ft):
+        for bip in bips:
+            try:
+                p = elem.get_Parameter(bip)
+                if p is not None and not p.IsReadOnly:
+                    p.Set(float(val_ft))
+                    return True
+            except Exception:
+                continue
+        return False
+
+    def _get_or_create_sized_symbol(base_sym, width_m, height_m, is_window=False, tag="", _cache=None):
+        if base_sym is None:
+            return None
+        w_in = round(float(width_m) * M_TO_FT * 12.0 * 2.0) / 2.0
+        h_in = round(float(height_m) * M_TO_FT * 12.0 * 2.0) / 2.0
+        prefix = "S2B_Win" if is_window else "S2B_Door"
+        suffix = ("_" + str(tag)) if tag else ""
+        tname = "{0}_{1:g}x{2:g}in{3}".format(prefix, w_in, h_in, suffix)
+        if _cache is not None and tname in _cache:
+            return _cache[tname]
+        bic = BuiltInCategory.OST_Windows if is_window else BuiltInCategory.OST_Doors
+        for sym in FilteredElementCollector(doc).OfCategory(bic).WhereElementIsElementType():
+            try:
+                if sym.Name == tname:
+                    if not sym.IsActive:
+                        sym.Activate()
+                    if _cache is not None:
+                        _cache[tname] = sym
+                    return sym
+            except Exception:
+                continue
+        try:
+            new_sym = base_sym.Duplicate(tname)
+            w_bips = [BuiltInParameter.WINDOW_WIDTH, BuiltInParameter.FAMILY_WIDTH_PARAM] if is_window else [BuiltInParameter.DOOR_WIDTH, BuiltInParameter.FAMILY_WIDTH_PARAM]
+            h_bips = [BuiltInParameter.WINDOW_HEIGHT, BuiltInParameter.FAMILY_HEIGHT_PARAM] if is_window else [BuiltInParameter.DOOR_HEIGHT, BuiltInParameter.FAMILY_HEIGHT_PARAM]
+            _set_param_ft(new_sym, w_bips, m2ft(width_m))
+            _set_param_ft(new_sym, h_bips, m2ft(height_m))
+            if not new_sym.IsActive:
+                new_sym.Activate()
+            doc.Regenerate()
+            if _cache is not None:
+                _cache[tname] = new_sym
+            return new_sym
+        except Exception:
+            if not base_sym.IsActive:
+                base_sym.Activate()
+            return base_sym
+
     door_sym = FilteredElementCollector(doc).OfCategory(BuiltInCategory.OST_Doors).WhereElementIsElementType().FirstElement()
+    door_type_cache = {}
     if door_sym is not None:
         if not door_sym.IsActive:
             door_sym.Activate()
@@ -257,16 +307,24 @@ def build_model(doc):
                 pos = d.get("pos", d.get("location"))
                 if host and pos:
                     lvl = wall_levels.get(host_id, base_level)
-                    doc.Create.NewFamilyInstance(
+                    w_m = float(d.get("width", 0.914))
+                    h_m = float(d.get("height", 2.134))
+                    sub = d.get("subtype", "Double" if w_m >= 1.45 else "")
+                    sym = _get_or_create_sized_symbol(door_sym, w_m, h_m, is_window=False, tag=sub, _cache=door_type_cache)
+                    inst = doc.Create.NewFamilyInstance(
                         XYZ(m2ft(pos[0]), m2ft(pos[1]), m2ft(pos[2])),
-                        door_sym, host, lvl, Structure.StructuralType.NonStructural
+                        sym, host, lvl, Structure.StructuralType.NonStructural
                     )
+                    c_p = inst.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)
+                    if c_p is not None and not c_p.IsReadOnly:
+                        c_p.Set("S2B {0} {1:.2f}x{2:.2f}m".format(sub or "Door", w_m, h_m))
                     counts["doors"] += 1
             except Exception:
                 continue
 
-    # 4. Windows
+    # 4. Windows (exact-dimension parametric duplicated FamilyTypes + mullion bay metadata)
     win_sym = FilteredElementCollector(doc).OfCategory(BuiltInCategory.OST_Windows).WhereElementIsElementType().FirstElement()
+    win_type_cache = {}
     if win_sym is not None:
         if not win_sym.IsActive:
             win_sym.Activate()
@@ -278,14 +336,26 @@ def build_model(doc):
                 pos = wi.get("pos", wi.get("location"))
                 if host and pos:
                     lvl = wall_levels.get(host_id, base_level)
+                    w_m = float(wi.get("width", 1.0))
+                    h_m = float(wi.get("height", 1.2))
+                    bays = int(wi.get("mullion_bays", 1) or 1)
+                    tag = "{0}Bay".format(bays) if bays > 1 else ""
+                    sym = _get_or_create_sized_symbol(win_sym, w_m, h_m, is_window=True, tag=tag, _cache=win_type_cache)
                     inst = doc.Create.NewFamilyInstance(
                         XYZ(m2ft(pos[0]), m2ft(pos[1]), m2ft(pos[2])),
-                        win_sym, host, lvl, Structure.StructuralType.NonStructural
+                        sym, host, lvl, Structure.StructuralType.NonStructural
                     )
                     sill_p = inst.get_Parameter(BuiltInParameter.INSTANCE_SILL_HEIGHT_PARAM)
                     if sill_p is not None and not sill_p.IsReadOnly:
                         sill_rel = float(wi.get("sill_z", pos[2])) - (float(lvl.Elevation) / M_TO_FT)
                         sill_p.Set(max(0.0, m2ft(sill_rel)))
+                    c_p = inst.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)
+                    if c_p is not None and not c_p.IsReadOnly:
+                        m_sp = wi.get("mullion_spacing_m")
+                        note = "S2B Win {0:.2f}x{1:.2f}m".format(w_m, h_m)
+                        if bays > 1 and m_sp:
+                            note += " | {0}-bay @ {1:.2f}m".format(bays, float(m_sp))
+                        c_p.Set(note)
                     counts["windows"] += 1
             except Exception:
                 continue
@@ -372,7 +442,7 @@ def build_model(doc):
         "OST_MechanicalEquipment": BuiltInCategory.OST_MechanicalEquipment,
         "OST_SpecialityEquipment": BuiltInCategory.OST_SpecialityEquipment,
     }
-    for cust in list(MANIFEST_DATA.get("custom_elements", [])) + list(MANIFEST_DATA.get("casework", [])):
+    for cust in list(MANIFEST_DATA.get("custom_elements", [])) + list(MANIFEST_DATA.get("casework", [])) + list(MANIFEST_DATA.get("plumbing_fixtures", [])):
         poly = cust.get("polygon") or []
         if len(poly) < 3:
             continue

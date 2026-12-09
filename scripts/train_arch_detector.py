@@ -38,7 +38,7 @@ if REPO_ROOT not in sys.path:
 from core.pano_vision_fusion import NavVisBundlePanoReader
 
 
-CLASS_NAMES = {0: "Door", 1: "Window", 2: "Casework"}
+CLASS_NAMES = {0: "Door", 1: "Window", 2: "Casework", 3: "PlumbingFixture", 4: "Column"}
 
 
 def _build_rvt_to_cloud_fn(gt: dict):
@@ -217,6 +217,38 @@ def _extract_gt_3d_objects(gt_json_path: str) -> List[dict]:
             "width": max(dx, dy),
             "height": dz,
         })
+
+    # 3. Plumbing Fixtures (class 3) & Structural Columns (class 4)
+    for cls_id, key, cname, def_sz in (
+        (3, "plumbing", "PlumbingFixture", [0.55, 0.55, 0.80]),
+        (4, "columns", "Column", [0.35, 0.35, 2.70]),
+    ):
+        for item in gt.get(key, []):
+            pos_raw = item.get("pos") or item.get("center")
+            if not pos_raw or len(pos_raw) < 2 or _is_unlocated_zero(pos_raw):
+                continue
+            p_c = rvt_to_cloud([pos_raw[0], pos_raw[1], pos_raw[2] if len(pos_raw) >= 3 else item.get("base_z", 0.0)])
+            if p_c[0] < wx0 - 3.0 or p_c[0] > wx1 + 3.0 or p_c[1] < wy0 - 3.0 or p_c[1] > wy1 + 3.0:
+                continue
+            sz = item.get("size") or [item.get("width", def_sz[0]), item.get("depth", def_sz[1]), item.get("height", def_sz[2])]
+            dx = float(sz[0]) if isinstance(sz[0], (int, float)) and 0.10 <= float(sz[0]) <= 2.5 else def_sz[0]
+            dy = float(sz[1]) if isinstance(sz[1], (int, float)) and 0.10 <= float(sz[1]) <= 2.5 else def_sz[1]
+            dz = float(sz[2]) if isinstance(sz[2], (int, float)) and 0.25 <= float(sz[2]) <= 4.5 else def_sz[2]
+            hx, hy = 0.5 * dx, 0.5 * dy
+            on_floor = any(abs(float(p_c[2]) - lz) <= 0.20 for lz in level_zs) if level_zs else True
+            z0 = float(p_c[2]) if (on_floor or cls_id == 4) else (float(p_c[2]) - 0.5 * dz)
+            z1 = z0 + dz
+            center = np.array([p_c[0], p_c[1], 0.5 * (z0 + z1)], dtype=float)
+            corners = np.array([
+                [p_c[0] - hx, p_c[1] - hy, z0], [p_c[0] + hx, p_c[1] - hy, z0],
+                [p_c[0] + hx, p_c[1] + hy, z0], [p_c[0] - hx, p_c[1] + hy, z0],
+                [p_c[0] - hx, p_c[1] - hy, z1], [p_c[0] + hx, p_c[1] - hy, z1],
+                [p_c[0] + hx, p_c[1] + hy, z1], [p_c[0] - hx, p_c[1] + hy, z1],
+            ], dtype=float)
+            objects.append({
+                "cls": cls_id, "name": cname, "center": center,
+                "corners": corners, "normal_2d": None, "width": max(dx, dy), "height": dz,
+            })
 
     return objects
 

@@ -718,7 +718,7 @@ DEFAULT_CUSTOM_WEIGHTS = os.path.join(
     "reisource_arch_yolo.pt",
 )
 
-CUSTOM_ARCH_CLASSES = {0: "Door", 1: "Window", 2: "Casework"}
+CUSTOM_ARCH_CLASSES = {0: "Door", 1: "Window", 2: "Casework", 3: "PlumbingFixture", 4: "Column"}
 
 DEFAULT_ARCH_PROMPTS = [
     "door",
@@ -730,6 +730,9 @@ DEFAULT_ARCH_PROMPTS = [
     "kitchen cabinet",
     "cabinet",
     "wardrobe",
+    "toilet",
+    "sink",
+    "bathtub",
 ]
 
 PROMPT_TO_SEMANTIC = {
@@ -742,10 +745,70 @@ PROMPT_TO_SEMANTIC = {
     "kitchen cabinet": "Casework",
     "cabinet": "Casework",
     "wardrobe": "Casework",
+    "toilet": "PlumbingFixture",
+    "sink": "PlumbingFixture",
+    "bathtub": "PlumbingFixture",
     "Door": "Door",
     "Window": "Window",
     "Casework": "Casework",
+    "PlumbingFixture": "PlumbingFixture",
+    "Column": "Column",
 }
+
+
+def estimate_window_mullion_bays(
+    img_bgr: np.ndarray,
+    x1: float,
+    y1: float,
+    x2: float,
+    y2: float,
+    max_bays: int = 6,
+) -> int:
+    """
+    Estimates the number of vertical window panes/bays separated by interior vertical mullions
+    from a calibrated RGB window crop using vertical Sobel edge energy projection.
+    Returns integer bay count >= 1 (e.g. 2 for a paired double-hung / casement window).
+    """
+    if img_bgr is None or img_bgr.size == 0:
+        return 1
+    h_img, w_img = img_bgr.shape[:2]
+    ix1, ix2 = max(0, int(round(x1))), min(w_img, int(round(x2)))
+    iy1, iy2 = max(0, int(round(y1))), min(h_img, int(round(y2)))
+    bw, bh = ix2 - ix1, iy2 - iy1
+    if bw < 48 or bh < 40:
+        return 1
+    # Crop inner 70% vertically to avoid head/sill frame edges
+    my = int(0.15 * bh)
+    roi = img_bgr[iy1 + my : iy2 - my, ix1:ix2]
+    if roi.size == 0:
+        return 1
+    gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY).astype(np.float32)
+    # Vertical edge energy (mullions create strong continuous vertical edges spanning most of the window height)
+    gx = np.abs(cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3))
+    col_energy = np.mean(gx, axis=0)
+    if len(col_energy) < 16:
+        return 1
+    k = max(3, int(round(bw * 0.025)) | 1)
+    smooth = np.convolve(col_energy, np.ones(k, dtype=np.float32) / float(k), mode="same")
+    # Ignore outer 14% left/right jamb borders
+    margin = max(4, int(0.14 * bw))
+    interior = smooth[margin : bw - margin]
+    if len(interior) < 8:
+        return 1
+    med = float(np.median(interior))
+    p90 = float(np.percentile(interior, 90))
+    thresh = max(med * 2.1, med + 0.55 * (p90 - med), 18.0)
+    min_sep = max(6, int(0.14 * bw))
+
+    peaks = []
+    for idx in np.argsort(interior)[::-1]:
+        if interior[idx] < thresh:
+            break
+        if all(abs(int(idx) - p) >= min_sep for p in peaks):
+            peaks.append(int(idx))
+        if len(peaks) >= max_bays - 1:
+            break
+    return min(max_bays, len(peaks) + 1)
 
 
 class PanoOpeningDetector:
@@ -1000,6 +1063,7 @@ def project_detection_to_host_wall(
         "cos_inc": round(float(best_cos), 3),
         "station_id": view.station_id,
         "view_id": view.view_id,
+        "mullion_bays": int(det.get("mullion_bays", 1) or 1),
     }
 
 
@@ -1109,6 +1173,11 @@ def fuse_pano_detections_to_walls(
             w.openings[-1]["vision_verified"] = True
             w.openings[-1]["vision_views"] = n_st
             w.openings[-1]["vision_conf"] = round(max_conf, 3)
+            if op_type == "Window":
+                bays = int(round(float(np.median([x.get("mullion_bays", 1) for x in typed]))))
+                if bays > 1 and width_m / float(bays) >= 0.28:
+                    w.openings[-1]["mullion_bays"] = bays
+                    w.openings[-1]["mullion_spacing_m"] = round(width_m / float(bays), 3)
             if op_type == "Door":
                 stats["added_doors"] += 1
             else:
@@ -1246,6 +1315,97 @@ def extract_casework_from_pano_detections(
     return casework_out
 
 
+def extract_plumbing_from_pano_detections(
+    views_with_dets: List[Tuple[CalibratedPanoView, List[dict]]],
+    floor_z: float,
+    ceiling_z: float,
+    dominant_angle: float = 0.0,
+    level_id: str = "Level_00",
+    level_name: str = "00_Ground_Floor",
+    fixture_id_offset: int = 0,
+) -> List[dict]:
+    """
+    Back-projects depth-enriched `PlumbingFixture` vision detections (toilets, sinks, bathtubs)
+    from NavVis `.nvr` 24-bit depth maps into 3D `OST_PlumbingFixtures` / `IfcSanitaryTerminal` entries.
+    """
+    if not views_with_dets:
+        return []
+    raw_obs = []
+    for view, dets in views_with_dets:
+        if view.pos[2] < floor_z + 0.30 or view.pos[2] > ceiling_z + 0.15:
+            continue
+        for det in dets:
+            if det.get("semantic") != "PlumbingFixture":
+                continue
+            pt3, bb3, opt_d = det.get("pt3d"), det.get("bbox3d"), det.get("optical_depth_m")
+            if not pt3 or not bb3 or not isinstance(opt_d, (int, float)) or not (0.40 <= opt_d <= 5.50):
+                continue
+            raw_obs.append({
+                "pt3": np.array(pt3, dtype=float),
+                "bb3": np.array(bb3, dtype=float),
+                "conf": float(det["conf"]),
+                "station_id": view.station_id,
+                "label": str(det.get("raw_label", "PlumbingFixture")),
+            })
+    if not raw_obs:
+        return []
+    raw_obs.sort(key=lambda o: o["conf"], reverse=True)
+    clusters: List[List[dict]] = []
+    for obs in raw_obs:
+        placed = False
+        for cl in clusters:
+            if float(np.linalg.norm(obs["pt3"][:2] - np.median([x["pt3"][:2] for x in cl], axis=0))) <= 0.70:
+                cl.append(obs)
+                placed = True
+                break
+        if not placed:
+            clusters.append([obs])
+
+    c_a, s_a = math.cos(-dominant_angle), math.sin(-dominant_angle)
+    R_to_bac = np.array([[c_a, -s_a], [s_a, c_a]], dtype=float)
+    R_to_world = R_to_bac.T
+
+    out = []
+    for cl in clusters:
+        uniq_st = {x["station_id"] for x in cl}
+        max_conf = max(x["conf"] for x in cl)
+        if not (max_conf >= 0.34 or (len(uniq_st) >= 2 and float(np.mean([x["conf"] for x in cl])) >= 0.20)):
+            continue
+        c_xy = np.median([x["pt3"][:2] for x in cl], axis=0)
+        dx = float(np.clip(np.median([x["bb3"][3] - x["bb3"][0] for x in cl]), 0.35, 1.80))
+        dy = float(np.clip(np.median([x["bb3"][4] - x["bb3"][1] for x in cl]), 0.35, 1.20))
+        h_m = float(np.clip(np.median([x["bb3"][5] - x["bb3"][2] for x in cl]), 0.40, 1.15))
+        z0 = float(max(floor_z, min(np.median([x["bb3"][2] for x in cl]), floor_z + 0.85)))
+        if z0 - floor_z <= 0.25:
+            z0 = floor_z
+        c_bac = c_xy @ R_to_bac.T
+        rect_bac = np.array([
+            [c_bac[0] - 0.5 * dx, c_bac[1] - 0.5 * dy],
+            [c_bac[0] + 0.5 * dx, c_bac[1] - 0.5 * dy],
+            [c_bac[0] + 0.5 * dx, c_bac[1] + 0.5 * dy],
+            [c_bac[0] - 0.5 * dx, c_bac[1] + 0.5 * dy],
+        ], dtype=float)
+        poly = [[round(float(p[0]), 3), round(float(p[1]), 3)] for p in (rect_bac @ R_to_world.T)]
+        idx = fixture_id_offset + len(out) + 1
+        out.append({
+            "id": f"PLM_{level_id}_{len(out)+1:02d}",
+            "name": f"Vision {cl[0]['label'].title()} {idx:02d}",
+            "category": "SanitaryTerminal",
+            "revit_category": "OST_PlumbingFixtures",
+            "level_id": level_id,
+            "level_name": level_name,
+            "pos": [round(float(c_xy[0]), 3), round(float(c_xy[1]), 3), round(z0, 3)],
+            "size": [round(dx, 3), round(dy, 3), round(h_m, 3)],
+            "base_z": round(z0, 3),
+            "height": round(h_m, 3),
+            "polygon": poly,
+            "source": "pano_depth_vision",
+            "vision_views": len(uniq_st),
+            "vision_conf": round(max_conf, 3),
+        })
+    return out
+
+
 def save_pano_detections_cache(
     cache_path: str,
     views_with_dets: List[Tuple[CalibratedPanoView, List[dict]]],
@@ -1351,7 +1511,12 @@ def run_pano_vision_detection(
         if not batch_imgs:
             return
         dets_list = detector.detect_batch(batch_imgs)
-        for v, d, dm in zip(batch_views, dets_list, batch_depths):
+        for v, img_b, d, dm in zip(batch_views, batch_imgs, dets_list, batch_depths):
+            for det in d:
+                if det.get("semantic") == "Window":
+                    det["mullion_bays"] = estimate_window_mullion_bays(
+                        img_b, det["x1"], det["y1"], det["x2"], det["y2"]
+                    )
             if dm is not None:
                 enrich_detections_with_depth(v, d, dm)
             views_with_dets.append((v, d))

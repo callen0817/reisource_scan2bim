@@ -385,8 +385,12 @@ def export_ifc(manifest_path=DEFAULT_MANIFEST_PATH, out_ifc_path=DEFAULT_OUT_IFC
         attach_pset_and_classification(model, bm_elem, "Beam", classification_entity=omniclass)
         _register_elem(bm_elem, bm)
 
-    # 7b. Custom As-Built Interior Elements & Vision-Depth Casework (ZERO IfcBuildingElementProxy fallbacks)
-    for cust in list(manifest.get("custom_elements", [])) + list(manifest.get("casework", [])):
+    # 7b. Custom As-Built Interior Elements, Vision-Depth Casework & Plumbing (ZERO IfcBuildingElementProxy fallbacks)
+    for cust in (
+        list(manifest.get("custom_elements", []))
+        + list(manifest.get("casework", []))
+        + list(manifest.get("plumbing_fixtures", []))
+    ):
         poly = cust.get("polygon") or []
         if len(poly) < 3:
             continue
