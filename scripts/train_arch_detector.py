@@ -385,8 +385,8 @@ def generate_dataset(
         os.makedirs(vis_dir, exist_ok=True)
 
     stats = {
-        "train": {"images": 0, "Door": 0, "Window": 0, "Casework": 0, "negatives": 0},
-        "val": {"images": 0, "Door": 0, "Window": 0, "Casework": 0, "negatives": 0},
+        "train": {"images": 0, **{cname: 0 for cname in CLASS_NAMES.values()}, "negatives": 0},
+        "val": {"images": 0, **{cname: 0 for cname in CLASS_NAMES.values()}, "negatives": 0},
     }
     vis_saved = 0
 
@@ -433,7 +433,7 @@ def generate_dataset(
 
             if labels and vis_saved < save_debug_vis and (idx % 7 == 0):
                 vis = img_bgr.copy()
-                colors = {0: (0, 230, 0), 1: (255, 170, 0), 2: (0, 120, 255)}
+                colors = {0: (0, 230, 0), 1: (255, 170, 0), 2: (0, 120, 255), 3: (220, 0, 220), 4: (0, 220, 220)}
                 for cls_id, xc, yc, wn, hn in labels:
                     x1 = int((xc - 0.5 * wn) * img_size)
                     y1 = int((yc - 0.5 * hn) * img_size)
@@ -496,7 +496,7 @@ def train_yolo_arch_detector(
     )
     if "world" in os.path.basename(base_model).lower():
         model = YOLOWorld(base_model)
-        model.set_classes(["door", "window", "cabinet"])
+        model.set_classes(["door", "window", "cabinet", "toilet", "column"])
     else:
         model = YOLO(base_model)
     run_proj = project_dir or os.path.join(os.path.dirname(os.path.abspath(data_yaml)), "runs")
