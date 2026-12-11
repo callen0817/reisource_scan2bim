@@ -66,12 +66,170 @@ def _build_rvt_to_cloud_fn(gt: dict):
     return lambda pt: np.array([float(pt[0]), float(pt[1]), float(pt[2]) if len(pt) >= 3 else 0.0], dtype=float)
 
 
-def _extract_gt_3d_objects(gt_json_path: str) -> List[dict]:
-    """Extracts oriented 3D boxes in NavVis/cloud coordinates for all GT Doors, Windows, and Casework."""
+def _auto_align_rvt_to_bundle(gt: dict, reader: NavVisBundlePanoReader):
+    """
+    Returns a callable `rvt_to_cloud(pt)` mapping Revit XYZ -> NavVis bundle XYZ.
+    Uses the linked PointCloudInstance transform when it overlaps the bundle cameras;
+    otherwise automatically solves (yaw, tx, ty, tz) by matching 24-bit `.nvr` depth
+    horizon wall points against Revit GT wall segments via KD-tree chamfer alignment.
+    Returns None if no reliable alignment (<0.55m median wall error) exists.
+    """
+    from scipy.spatial import cKDTree
+    from scipy.optimize import minimize
+
+    default_fn = _build_rvt_to_cloud_fn(gt)
+    poses = (getattr(reader, "navvis_index", None) or {}).get("panos", [])
+    walls = gt.get("walls", [])
+    if not poses or not walls:
+        return default_fn
+
+    cam_xyz = np.asarray([p["pos"] for p in poses if "pos" in p], dtype=float)
+    if len(cam_xyz) == 0:
+        return default_fn
+    w_def = []
+    w_raw = []
+    w_zmin = []
+    for w in walls:
+        s, e = w.get("start"), w.get("end")
+        if not s or not e:
+            continue
+        bz = float(w.get("base_z", 0.0))
+        w_zmin.append(bz)
+        p0_raw = np.array([float(s[0]), float(s[1])], dtype=float)
+        p1_raw = np.array([float(e[0]), float(e[1])], dtype=float)
+        p0_def = default_fn([s[0], s[1], bz])
+        p1_def = default_fn([e[0], e[1], bz])
+        w_def.extend([p0_def, p1_def])
+        L = float(np.linalg.norm(p1_raw - p0_raw))
+        n_steps = max(2, int(L / 0.75) + 1)
+        for t in np.linspace(0.0, 1.0, n_steps):
+            w_raw.append(p0_raw * (1.0 - t) + p1_raw * t)
+
+    if len(w_def) < 4 or len(w_raw) < 10:
+        return default_fn
+
+    w_def_arr = np.asarray(w_def, dtype=float)
+    in_xy = (
+        (cam_xyz[:, 0] >= w_def_arr[:, 0].min() - 4.0)
+        & (cam_xyz[:, 0] <= w_def_arr[:, 0].max() + 4.0)
+        & (cam_xyz[:, 1] >= w_def_arr[:, 1].min() - 4.0)
+        & (cam_xyz[:, 1] <= w_def_arr[:, 1].max() + 4.0)
+    )
+    in_z = (
+        (cam_xyz[:, 2] >= w_def_arr[:, 2].min() - 3.0)
+        & (cam_xyz[:, 2] <= w_def_arr[:, 2].max() + 5.0)
+    )
+    if float(np.mean(in_xy & in_z)) >= 0.30:
+        return default_fn
+
+    # Unproject horizon rays from ~20 evenly spaced `.nvr` depth maps to get 2D scan wall points
+    stride = max(1, len(poses) // 20)
+    scan_pts = []
+    for view, _img, depth_m in reader.iter_horizontal_views(
+        resize_to=128, station_stride=stride, include_depth=True
+    ):
+        if depth_m is None:
+            continue
+        dh, dw = depth_m.shape[:2]
+        row = dh // 2
+        for col in range(0, dw, 4):
+            dm = float(depth_m[row, col])
+            if 0.6 <= dm <= 14.0:
+                u = (col + 0.5) * (view.width / float(dw))
+                v = (row + 0.5) * (view.height / float(dh))
+                ray = view.pixel_to_world_ray(u, v)
+                pt = view.position + ray * dm
+                scan_pts.append(pt[:2])
+
+    if len(scan_pts) < 40:
+        return None
+
+    scan_xy = np.asarray(scan_pts, dtype=float)
+    if len(scan_xy) > 2500:
+        idx = np.linspace(0, len(scan_xy) - 1, 2500, dtype=int)
+        scan_xy = scan_xy[idx]
+
+    w_raw_arr = np.asarray(w_raw, dtype=float)
+    if len(w_raw_arr) > 1200:
+        idx = np.linspace(0, len(w_raw_arr) - 1, 1200, dtype=int)
+        w_raw_arr = w_raw_arr[idx]
+
+    w_ctr = np.median(w_raw_arr, axis=0)
+    s_ctr = np.median(scan_xy, axis=0)
+    w_centered = w_raw_arr - w_ctr
+    tree = cKDTree(scan_xy)
+
+    def _score(params):
+        yaw, tx, ty = params
+        c, s_ang = math.cos(yaw), math.sin(yaw)
+        rot = np.column_stack([
+            w_centered[:, 0] * c - w_centered[:, 1] * s_ang + tx,
+            w_centered[:, 0] * s_ang + w_centered[:, 1] * c + ty,
+        ])
+        d_w2s, _ = tree.query(rot)
+        return float(np.mean(np.minimum(d_w2s, 2.5)))
+
+    # Coarse 72-angle yaw search
+    candidates = []
+    for deg in range(0, 360, 5):
+        rad = math.radians(deg)
+        sc = _score((rad, float(s_ctr[0]), float(s_ctr[1])))
+        candidates.append((sc, rad))
+    candidates.sort(key=lambda x: x[0])
+
+    # Fine Nelder-Mead refinement on top 4 yaws
+    best_res = None
+    for _, rad in candidates[:4]:
+        res = minimize(
+            _score,
+            x0=np.array([rad, float(s_ctr[0]), float(s_ctr[1])], dtype=float),
+            method="Nelder-Mead",
+            options={"maxiter": 180, "xatol": 0.02, "fatol": 0.005},
+        )
+        if best_res is None or res.fun < best_res.fun:
+            best_res = res
+
+    if best_res is None:
+        return None
+
+    yaw_opt, tx_opt, ty_opt = float(best_res.x[0]), float(best_res.x[1]), float(best_res.x[2])
+    c_opt, s_opt = math.cos(yaw_opt), math.sin(yaw_opt)
+    rot_all = np.column_stack([
+        w_centered[:, 0] * c_opt - w_centered[:, 1] * s_opt + tx_opt,
+        w_centered[:, 0] * s_opt + w_centered[:, 1] * c_opt + ty_opt,
+    ])
+    w_tree = cKDTree(rot_all)
+    d_s2w, _ = w_tree.query(scan_xy)
+    med_err = float(np.median(d_s2w))
+    if med_err > 0.55:
+        print(f"  [AutoAlign] Rejected (median scan->wall err={med_err:.2f}m > 0.55m)")
+        return None
+
+    tz_opt = float(np.percentile(cam_xyz[:, 2], 5)) - 1.45 - float(np.percentile(w_zmin, 5))
+    print(
+        f"  [AutoAlign] Recovered transform: yaw={math.degrees(yaw_opt):.1f}deg, "
+        f"t=({tx_opt:.2f}, {ty_opt:.2f}, {tz_opt:.2f})m | median_err={med_err:.2f}m"
+    )
+
+    def _aligned_fn(pt):
+        dx = float(pt[0]) - float(w_ctr[0])
+        dy = float(pt[1]) - float(w_ctr[1])
+        pz = (float(pt[2]) if len(pt) >= 3 else 0.0) + tz_opt
+        return np.array(
+            [dx * c_opt - dy * s_opt + tx_opt, dx * s_opt + dy * c_opt + ty_opt, pz],
+            dtype=float,
+        )
+
+    return _aligned_fn
+
+
+def _extract_gt_3d_objects(gt_json_path: str, rvt_to_cloud=None) -> List[dict]:
+    """Extracts oriented 3D boxes in NavVis/cloud coordinates for all GT Doors, Windows, Casework, Plumbing, and Columns."""
     with open(gt_json_path, "r", encoding="utf-8") as f:
         gt = json.load(f)
 
-    rvt_to_cloud = _build_rvt_to_cloud_fn(gt)
+    if rvt_to_cloud is None:
+        rvt_to_cloud = _build_rvt_to_cloud_fn(gt)
 
     # Index GT walls in cloud coordinates for exact opening orientation & wall normal
     wall_map = {}
@@ -398,8 +556,14 @@ def generate_dataset(
         split = "val" if slug in val_set else "train"
         t0 = time.time()
 
-        objs = _extract_gt_3d_objects(gt_path)
         reader = NavVisBundlePanoReader(bundle_path)
+        with open(gt_path, "r", encoding="utf-8") as gf:
+            gt_raw = json.load(gf)
+        rvt_to_cloud = _auto_align_rvt_to_bundle(gt_raw, reader)
+        if rvt_to_cloud is None:
+            print(f"  [{split:5s}] {slug}: skipped (unaligned / no valid overlap)")
+            continue
+        objs = _extract_gt_3d_objects(gt_path, rvt_to_cloud=rvt_to_cloud)
         p_imgs, p_boxes, p_negs = 0, 0, 0
 
         for idx, (view, img_bgr, depth_m) in enumerate(

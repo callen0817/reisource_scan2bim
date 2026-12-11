@@ -1,0 +1,10 @@
+{
+  "builtin": "False",
+  "default_enabled": "True",
+  "type": "extension",
+  "rocket_mode_compatible": "True",
+  "name": "ReiSourceScan2BIM",
+  "description": "Automated Scan-to-BIM generation and continuous learning from finished Revit models (Revit 2024-2027).",
+  "author": "ReiSource VDC",
+  "url": "https://github.com/callen0817/reisource_scan2bim"
+}

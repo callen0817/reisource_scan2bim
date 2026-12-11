@@ -1,0 +1,3 @@
+title: "Auto-Build\nfrom Scan"
+tooltip: "Run ReiSource Scan2BIM on a point cloud (+ optional NavVis .bundle) and build native Revit Walls, Floors, exact-dimension Doors/Windows, Casework, and Plumbing in the active document."
+author: "ReiSource VDC"

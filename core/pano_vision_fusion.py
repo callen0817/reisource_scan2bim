@@ -559,21 +559,18 @@ def decode_nvr_horizontal_cubemap_faces(
 
     results: List[Tuple] = []
     pos_arr = np.asarray(pos, dtype=float)
-    for fi in range(4):
+
+    def _decode_one_face(fi: int):
         f_base = lvl_base + fi * 8
         rows_img = []
-        ok = True
         for r in range(4):
             s0, e0 = spans[f_base + r * 2]
             s1, e1 = spans[f_base + r * 2 + 1]
             t0 = cv2.imdecode(np.frombuffer(raw_bytes[s0:e0], dtype=np.uint8), cv2.IMREAD_COLOR)
             t1 = cv2.imdecode(np.frombuffer(raw_bytes[s1:e1], dtype=np.uint8), cv2.IMREAD_COLOR)
             if t0 is None or t1 is None:
-                ok = False
-                break
+                return None
             rows_img.append(np.hstack([t0, t1]))
-        if not ok or len(rows_img) != 4:
-            continue
         face_img = np.vstack(rows_img)
         if resize_to and (face_img.shape[1] != resize_to or face_img.shape[0] != resize_to):
             face_img = cv2.resize(face_img, (resize_to, resize_to), interpolation=cv2.INTER_AREA)
@@ -594,10 +591,13 @@ def decode_nvr_horizontal_cubemap_faces(
             forward_sign=1.0,
             up_sign=-1.0,
         )
-        if include_depth:
-            results.append((view, face_img, depth_faces.get(fi)))
-        else:
-            results.append((view, face_img))
+        return (view, face_img, depth_faces.get(fi)) if include_depth else (view, face_img)
+
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for item in pool.map(_decode_one_face, range(4)):
+            if item is not None:
+                results.append(item)
     return results
 
 
@@ -813,20 +813,30 @@ def estimate_window_mullion_bays(
 
 class PanoOpeningDetector:
     """
-    GPU-accelerated architectural detector supporting BOTH:
-      1. Custom fine-tuned ReiSource Architectural YOLO weights (`Door`, `Window`, `Casework`)
-      2. Open-vocabulary YOLO-World v2 (`yolov8s-worldv2.pt`) zero-shot fallback
+    GPU-accelerated architectural detector supporting:
+      1. `hybrid` (default when custom weights exist): Class-routed ensemble using fine-tuned
+         ReiSource Architectural YOLO for high-precision Doors/Windows + YOLO-World v2 for
+         open-vocabulary Casework & PlumbingFixtures (FP16 on CUDA).
+      2. Custom fine-tuned ReiSource Architectural YOLO weights (`Door`, `Window`, `Casework`, `PlumbingFixture`, `Column`).
+      3. Open-vocabulary YOLO-World v2 (`yolov8s-worldv2.pt`) zero-shot fallback.
     """
 
     def __init__(self, model_name: str = "auto", conf_thresh: float = 0.16, device: str = "auto"):
         if model_name == "auto":
-            model_name = DEFAULT_CUSTOM_WEIGHTS if os.path.isfile(DEFAULT_CUSTOM_WEIGHTS) else "yolov8s-worldv2.pt"
+            model_name = "hybrid" if os.path.isfile(DEFAULT_CUSTOM_WEIGHTS) else "yolov8s-worldv2.pt"
+        elif model_name == "custom":
+            model_name = DEFAULT_CUSTOM_WEIGHTS
+        elif model_name == "world":
+            model_name = "yolov8s-worldv2.pt"
         self.model_name = model_name
         self.conf_thresh = float(conf_thresh)
         self.device = device
         self.model = None
+        self.aux_world_model = None
         self.is_custom = False
+        self.is_hybrid = (model_name == "hybrid")
         self.prompts = list(DEFAULT_ARCH_PROMPTS)
+        self.aux_prompts = ["kitchen cabinet", "cabinet", "wardrobe", "toilet", "sink", "bathtub"]
 
     def _ensure_loaded(self):
         if self.model is not None:
@@ -836,6 +846,13 @@ class PanoOpeningDetector:
 
         if self.device == "auto":
             self.device = "cuda:0" if torch.cuda.is_available() else "cpu"
+        if self.is_hybrid and os.path.isfile(DEFAULT_CUSTOM_WEIGHTS):
+            self.is_custom = True
+            self.model = YOLO(DEFAULT_CUSTOM_WEIGHTS)
+            self.aux_world_model = YOLOWorld("yolov8s-worldv2.pt")
+            self.aux_world_model.set_classes(self.aux_prompts)
+            return
+
         bn = os.path.basename(self.model_name).lower()
         is_stock_world = ("world" in bn) and ("reisource" not in bn) and (not os.path.isfile(self.model_name) or bn.startswith("yolov8"))
         if is_stock_world:
@@ -847,16 +864,18 @@ class PanoOpeningDetector:
             self.model = YOLO(self.model_name)
 
     def detect_batch(self, images_bgr: List[np.ndarray], imgsz: int = 640) -> List[List[dict]]:
-        """Runs batched GPU detection on BGR images, returning per-image lists of semantic boxes."""
+        """Runs batched FP16 GPU detection on BGR images, returning per-image lists of semantic boxes."""
         if not images_bgr:
             return []
         self._ensure_loaded()
+        use_half = str(self.device).startswith("cuda")
         results = self.model.predict(
             images_bgr,
             conf=self.conf_thresh,
             iou=0.45,
             imgsz=imgsz,
             device=self.device,
+            half=use_half,
             verbose=False,
         )
         out_all = []
@@ -871,6 +890,9 @@ class PanoOpeningDetector:
                     if self.is_custom:
                         raw_label = str(names_map.get(ci, CUSTOM_ARCH_CLASSES.get(ci, "unknown"))) if isinstance(names_map, dict) else CUSTOM_ARCH_CLASSES.get(ci, "unknown")
                         sem = PROMPT_TO_SEMANTIC.get(raw_label) or PROMPT_TO_SEMANTIC.get(raw_label.lower())
+                        # In hybrid mode, route Casework/Plumbing to the auxiliary open-vocab YOLO-World head
+                        if self.aux_world_model is not None and sem in ("Casework", "PlumbingFixture"):
+                            continue
                     else:
                         raw_label = self.prompts[ci] if 0 <= ci < len(self.prompts) else "unknown"
                         sem = PROMPT_TO_SEMANTIC.get(raw_label)
@@ -886,6 +908,36 @@ class PanoOpeningDetector:
                         "semantic": sem,
                     })
             out_all.append(dets)
+
+        # Hybrid mode: append open-vocab Casework & PlumbingFixture boxes from YOLO-World v2
+        if self.aux_world_model is not None:
+            aux_results = self.aux_world_model.predict(
+                images_bgr,
+                conf=self.conf_thresh,
+                iou=0.45,
+                imgsz=imgsz,
+                device=self.device,
+                half=use_half,
+                verbose=False,
+            )
+            for dets, res in zip(out_all, aux_results):
+                if res.boxes is not None and len(res.boxes) > 0:
+                    xyxy = res.boxes.xyxy.cpu().numpy()
+                    confs = res.boxes.conf.cpu().numpy()
+                    clss = res.boxes.cls.cpu().numpy().astype(int)
+                    for box, cf, ci in zip(xyxy, confs, clss):
+                        raw_label = self.aux_prompts[ci] if 0 <= ci < len(self.aux_prompts) else "unknown"
+                        sem = PROMPT_TO_SEMANTIC.get(raw_label)
+                        if sem in ("Casework", "PlumbingFixture"):
+                            dets.append({
+                                "x1": float(box[0]),
+                                "y1": float(box[1]),
+                                "x2": float(box[2]),
+                                "y2": float(box[3]),
+                                "conf": float(cf),
+                                "raw_label": raw_label,
+                                "semantic": sem,
+                            })
         return out_all
 
 
@@ -1469,7 +1521,7 @@ def run_pano_vision_detection(
     model_name: str = "auto",
     conf_thresh: float = 0.16,
     resize_to: int = 1024,
-    batch_size: int = 16,
+    batch_size: int = 32,
     max_views: Optional[int] = None,
     station_stride: int = 1,
     e57_forward_sign: float = -1.0,
